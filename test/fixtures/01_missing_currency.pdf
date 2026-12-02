@@ -1,0 +1,131 @@
+%PDF-1.3
+%‚„œ”
+1 0 obj
+<<
+/Producer (pypdf)
+>>
+endobj
+2 0 obj
+<<
+/Type /Pages
+/Count 1
+/Kids [ 4 0 R ]
+>>
+endobj
+3 0 obj
+<<
+/Type /Catalog
+/Pages 2 0 R
+>>
+endobj
+4 0 obj
+<<
+/Contents 5 0 R
+/MediaBox [ 0 0 595.2756 841.8898 ]
+/Resources <<
+/Font 6 0 R
+/ProcSet [ /PDF /Text /ImageB /ImageC /ImageI ]
+>>
+/Rotate 0
+/Trans <<
+>>
+/Type /Page
+/Parent 2 0 R
+>>
+endobj
+5 0 obj
+<<
+/Length 1999
+>>
+stream
+1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
+BT /F2 17 Tf 20.4 TL ET
+BT 1 0 0 1 50 781.8898 Tm (Northwind Industrial Supply Inc.) Tj T* ET
+BT /F1 9 Tf 10.8 TL ET
+BT 1 0 0 1 50 765.8898 Tm (4400 Foundry Road, Columbus, OH 43215) Tj T* ET
+BT /F2 13 Tf 15.6 TL ET
+BT 1 0 0 1 50 731.8898 Tm (INVOICE) Tj T* ET
+BT /F1 10.5 Tf 12.6 TL ET
+BT 1 0 0 1 50 707.8898 Tm (Invoice No: INV-88213) Tj T* ET
+BT 1 0 0 1 50 692.8898 Tm (Invoice Date: 03 November 2026) Tj T* ET
+BT 1 0 0 1 50 677.8898 Tm (Due Date: 03 December 2026) Tj T* ET
+BT 1 0 0 1 50 662.8898 Tm (PO Number: PO-4501) Tj T* ET
+BT 1 0 0 1 50 647.8898 Tm (Bill To: Harbor & Main Manufacturing) Tj T* ET
+BT /F2 10.5 Tf 12.6 TL ET
+BT 1 0 0 1 50 620.8898 Tm (Description) Tj T* ET
+BT 1 0 0 1 330 620.8898 Tm (Qty) Tj T* ET
+BT 1 0 0 1 390 620.8898 Tm (Unit) Tj T* ET
+BT 1 0 0 1 470 620.8898 Tm (Amount) Tj T* ET
+BT /F1 10.5 Tf 12.6 TL ET
+BT 1 0 0 1 50 605.8898 Tm (Hex bolts M10 \(box of 500\)) Tj T* ET
+BT 1 0 0 1 330 605.8898 Tm (10) Tj T* ET
+BT 1 0 0 1 390 605.8898 Tm (450.00) Tj T* ET
+BT 1 0 0 1 470 605.8898 Tm (4,500.00) Tj T* ET
+BT 1 0 0 1 50 590.8898 Tm (Torque wrench set) Tj T* ET
+BT 1 0 0 1 330 590.8898 Tm (4) Tj T* ET
+BT 1 0 0 1 390 590.8898 Tm (1,000.00) Tj T* ET
+BT 1 0 0 1 470 590.8898 Tm (4,000.00) Tj T* ET
+BT 1 0 0 1 50 575.8898 Tm (Safety gloves \(pair\)) Tj T* ET
+BT 1 0 0 1 330 575.8898 Tm (100) Tj T* ET
+BT 1 0 0 1 390 575.8898 Tm (30.00) Tj T* ET
+BT 1 0 0 1 470 575.8898 Tm (3,000.00) Tj T* ET
+BT /F1 10.5 Tf 12.6 TL ET
+BT 1 0 0 1 330 550.8898 Tm (Subtotal) Tj T* ET
+BT 1 0 0 1 470 550.8898 Tm (11,500.00) Tj T* ET
+BT /F1 10.5 Tf 12.6 TL ET
+BT 1 0 0 1 330 533.8898 Tm (Sales tax \(8%\)) Tj T* ET
+BT 1 0 0 1 470 533.8898 Tm (920.00) Tj T* ET
+BT /F2 11.5 Tf 13.8 TL ET
+BT 1 0 0 1 330 516.8898 Tm (Total Due) Tj T* ET
+BT 1 0 0 1 470 516.8898 Tm (12,420.00) Tj T* ET
+BT /F1 9 Tf 10.8 TL ET
+BT 1 0 0 1 50 485.8898 Tm (Payment terms: Net 30) Tj T* ET
+BT 1 0 0 1 50 472.8898 Tm (Remit to: First Harbor Bank, account ending 4821) Tj T* ET
+ 
+
+endstream
+endobj
+6 0 obj
+<<
+/F1 7 0 R
+/F2 8 0 R
+>>
+endobj
+7 0 obj
+<<
+/BaseFont /Helvetica
+/Encoding /WinAnsiEncoding
+/Name /F1
+/Subtype /Type1
+/Type /Font
+>>
+endobj
+8 0 obj
+<<
+/BaseFont /Helvetica-Bold
+/Encoding /WinAnsiEncoding
+/Name /F2
+/Subtype /Type1
+/Type /Font
+>>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000054 00000 n 
+0000000113 00000 n 
+0000000162 00000 n 
+0000000361 00000 n 
+0000002412 00000 n 
+0000002453 00000 n 
+0000002560 00000 n 
+trailer
+<<
+/Size 9
+/Root 3 0 R
+/Info 1 0 R
+>>
+startxref
+2672
+%%EOF

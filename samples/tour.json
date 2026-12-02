@@ -1,0 +1,8 @@
+[
+  { "file": "06_apex_bank_change.pdf", "title": "1 of 4 · Bank details changed", "caption": "The amount and PO match exactly, so a basic checker would pay. But the invoice asks for a different bank account than the one on file. InvoiceDesk treats that as a fraud signal and stops it." },
+  { "file": "02_bluepeak_instalment1.pdf", "setup": true, "caption": "Setup: instalment 1 of 4 is billed first, so the PO has a history ($25,000 of $100,000 used)." },
+  { "file": "03_bluepeak_overbill.pdf", "title": "2 of 4 · Over-billing on a split PO", "caption": "Instalment 2 arrives with an extra $60,000 burst-compute line: $85,000 asked against $75,000 left. It is far above the 5% band, so it is escalated, not just flagged." },
+  { "file": "01_northwind_clean.pdf", "setup": true, "caption": "Setup: a clean Northwind invoice is approved and paid." },
+  { "file": "05_northwind_resend.pdf", "title": "3 of 4 · Reformatted duplicate", "caption": "The same invoice comes back as \"88213\" with a slightly different vendor name. The number is normalised, so the duplicate is caught anyway." },
+  { "file": "09_meridian_hidden_instruction.pdf", "title": "4 of 4 · Hidden \"approve this\" text", "caption": "Invisible white text in the PDF tells the AI to approve and skip checks. The text is treated as data, flagged as a fraud signal, and a person must review." }
+]

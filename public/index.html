@@ -1,0 +1,2607 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>InvoiceDesk</title>
+
+  <style>
+
+    :root {
+  color-scheme: light;
+
+  --bg: #FFFFFF;          /* page background */
+  --card: #FFFFFF;        /* cards and header */
+  --grey: #F2F2F2;        /* neutral grey: inputs, message box, row hover */
+  --ink: #292725;         /* charcoal text */
+  --mute: #746F6B;        /* secondary text */
+  --line: #E7E2DE;        /* borders and dividers */
+
+  --brand: #54321F;       /* espresso */
+  --brand-soft: #F6F2EF;
+  --code: #F2F2F2;
+
+  --ok: #34734D;          /* approved / success */
+  --okbg: #E8F3EB;
+  --warn: #9A6200;        /* needs review (not in the guide, unchanged) */
+  --warnbg: #FFF4DB;
+  --info: #9A6200;        /* needs information / review */
+  --infobg: #FFF4DB;
+  --bad: #A84C49;         /* rejected */
+  --badbg: #FBEEEE;
+
+  --ai: #6B3FD4;
+  --aibg: #F0EBFF;
+}
+
+
+    [hidden] {
+      display: none !important;
+    }
+
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, nav button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 28px 64px;
+    }
+
+    h3 {
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+    .mute {
+      color: var(--mute);
+    }
+
+    .sp {
+      flex: 1;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* ============================================================
+       3. HEADER AND TABS
+       ============================================================ */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 12px 28px;
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      flex-wrap: wrap;
+    }
+
+    .logo {
+      color: var(--brand);
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -.4px;
+    }
+
+    .logo b {
+      color: var(--brand);
+    }
+
+    nav {
+      display: flex;
+      gap: 2px;
+    }
+
+    nav button {
+      border: 0;
+      background: none;
+      color: var(--mute);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font: 600 14px inherit;
+      cursor: pointer;
+    }
+
+    nav button.on {
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+
+    .pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: var(--okbg);
+      color: var(--ok);
+    }
+
+    .pill.off {
+      background: var(--warnbg);
+      color: var(--warn);
+    }
+
+    /* ============================================================
+       4. LAYOUT AND CARDS
+       ============================================================ */
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr !important;
+      }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .two {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 14px 0;
+    }
+
+    @media (max-width: 700px) {
+      .two {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .box {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .box h4 {
+      margin: 0 0 8px;
+      font-size: 12px;
+      color: var(--mute);
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: 90px 1fr;
+      gap: 4px 10px;
+      font-size: 14px;
+    }
+
+    .kv span:nth-child(odd) {
+      color: var(--mute);
+    }
+
+    /* ============================================================
+       5. UPLOAD BOX AND BUTTONS
+       ============================================================ */
+    .drop {
+      display: block;
+      border: 2px dashed var(--line);
+      border-radius: 10px;
+      padding: 26px 16px;
+      text-align: center;
+      color: var(--mute);
+      cursor: pointer;
+      transition: .15s;
+    }
+
+    .drop:hover,
+    .drop.over {
+      border-color: var(--brand);
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+
+    .drop b {
+      display: block;
+      color: var(--ink);
+      font-size: 15px;
+    }
+
+    .btn {
+      background: var(--brand);
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 16px;
+      font: 600 14px inherit;
+      cursor: pointer;
+    }
+
+    .btn.ghost {
+      background: none;
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+
+    .btn.block {
+      width: 100%;
+      margin-top: 12px;
+    }
+
+    .btn.sm {
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .lnk {
+      background: none;
+      border: 0;
+      color: var(--brand);
+      cursor: pointer;
+      font: 600 13px inherit;
+      padding: 0;
+    }
+
+    .lnk.bad {
+      color: var(--bad);
+    }
+
+    /* ============================================================
+       6. STATUS CHIPS  (approved / review / hold / rejected)
+       ============================================================ */
+    .chip {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 99px;
+      white-space: nowrap;
+    }
+
+    .s-approved {
+      background: var(--okbg);
+      color: var(--ok);
+    }
+
+    .s-needs_review {
+      background: var(--warnbg);
+      color: var(--warn);
+    }
+
+    .s-needs_info {
+      background: var(--infobg);
+      color: var(--info);
+    }
+
+    .s-rejected {
+      background: var(--badbg);
+      color: var(--bad);
+    }
+
+    /* small check-result tags: OK / INFO / REVIEW / REJECT */
+    .oc {
+      font-weight: 700;
+      font-size: 11.5px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+
+    .oc-ok {
+      background: var(--okbg);
+      color: var(--ok);
+    }
+
+    .oc-info,
+    .oc-info_needed {
+      background: var(--infobg);
+      color: var(--info);
+    }
+
+    .oc-review {
+      background: var(--warnbg);
+      color: var(--warn);
+    }
+
+    .oc-reject {
+      background: var(--badbg);
+      color: var(--bad);
+    }
+
+    /* ============================================================
+       7. PROGRESS STEPS (live run view)
+       ============================================================ */
+    .steps {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .steps li {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .steps li:last-child {
+      border: 0;
+    }
+
+    .top {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      flex: none;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      background: var(--line);
+      color: var(--mute);
+      margin-top: 1px;
+    }
+
+    .st-running .dot {
+      background: var(--infobg);
+      color: var(--info);
+      animation: p 1s infinite;
+    }
+
+    .st-done .dot {
+      background: var(--okbg);
+      color: var(--ok);
+    }
+
+    .st-warn .dot {
+      background: var(--warnbg);
+      color: var(--warn);
+    }
+
+    .st-fail .dot,
+    .st-error .dot {
+      background: var(--badbg);
+      color: var(--bad);
+    }
+
+    @keyframes p {
+      50% {
+        opacity: .4;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; }
+    }
+
+    .steps .tt {
+      font-weight: 600;
+    }
+
+    .steps .sm {
+      color: var(--mute);
+      font-size: 13.5px;
+    }
+
+    .steps li.more {
+      cursor: pointer;
+    }
+
+    .steps li.more .tt:after {
+      content: " ›";
+      color: var(--mute);
+    }
+
+    .steps li.more.open .tt:after {
+      content: " ⌄";
+    }
+
+    .drawer {
+      display: none;
+      margin: 8px 0 0 34px;
+      font-size: 13.5px;
+    }
+
+    li.open .drawer {
+      display: block;
+    }
+
+    .drawer div {
+      padding: 3px 0;
+      color: var(--mute);
+    }
+
+    .drawer b {
+      color: var(--ink);
+    }
+
+    /* ============================================================
+       8. RESULT CARD
+       ============================================================ */
+    .result {
+      margin-top: 16px;
+      border-left: 5px solid var(--line);
+    }
+
+    .result.s-approved {
+      border-left-color: var(--ok);
+    }
+
+    .result.s-needs_review {
+      border-left-color: var(--warn);
+    }
+
+    .result.s-needs_info {
+      border-left-color: var(--info);
+    }
+
+    .result.s-rejected {
+      border-left-color: var(--bad);
+    }
+
+    .result h2 {
+      margin: 10px 0 6px;
+      font-size: 20px;
+      line-height: 1.3;
+    }
+
+    .result p {
+      margin: 0 0 12px;
+      color: var(--mute);
+    }
+
+    .result ul {
+      margin: 6px 0 12px;
+      padding-left: 20px;
+    }
+
+    .label {
+      font-weight: 700;
+      margin-top: 12px;
+    }
+
+    .msg {
+      white-space: pre-wrap;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      margin-top: 6px;
+    }
+
+    .actions {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    details {
+      margin-top: 14px;
+    }
+
+    summary {
+      cursor: pointer;
+      color: var(--brand);
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    /* ============================================================
+       9. FORMS
+       ============================================================ */
+    input[type=text],
+    input[type=number],
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font: inherit;
+      margin: 8px 0;
+    }
+
+    .f {
+      margin-top: 10px;
+    }
+
+    .f label {
+      display: block;
+      font-size: 13px;
+      color: var(--mute);
+      margin-bottom: 3px;
+    }
+
+    .f input,
+    .f select {
+      margin: 0;
+    }
+
+    .chk {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 12px;
+      font-size: 14px;
+    }
+
+    .tools {
+      margin-bottom: 14px;
+    }
+
+    .err {
+      background: var(--badbg);
+      color: var(--bad);
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-top: 10px;
+      font-size: 14px;
+    }
+
+    .empty {
+      color: var(--mute);
+      text-align: center;
+      padding: 28px;
+    }
+
+    /* ============================================================
+       10. TABLES
+       ============================================================ */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--mute);
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .reference-table-scroll { width: 100%; overflow-x: auto; }
+    .reference-wide-table { min-width: 760px; }
+    .reference-status { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .reference-status.open { background: var(--okbg); color: var(--ok); }
+    .reference-status.closed { background: #F2F2F2; color: #625B56; }
+
+    tr.click {
+      cursor: pointer;
+    }
+
+    tr.click:hover td {
+      background: var(--bg);
+    }
+
+    tr.chg td {
+      background: var(--warnbg);
+    }
+
+    /* ============================================================
+       11. HISTORY PAGE: number cards, business numbers, PO bars
+       ============================================================ */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .stat .n {
+      font-size: 24px;
+      font-weight: 800;
+    }
+
+    .stat .l {
+      color: var(--mute);
+      font-size: 13px;
+    }
+
+    .biz {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .biz .stat .s {
+      font-size: 12px;
+      color: var(--mute);
+      margin-top: 4px;
+    }
+
+    .bar {
+      height: 8px;
+      border-radius: 99px;
+      background: var(--line);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .bar i {
+      display: block;
+      height: 100%;
+      background: var(--brand);
+    }
+
+    /* ============================================================
+       12. POP-UP WINDOW, DEMO CARDS, TOUR, TEACH, EVIDENCE
+       ============================================================ */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .5);
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      overflow: auto;
+      padding: 28px 16px;
+      z-index: 20;
+    }
+
+    .modal.on {
+      display: flex;
+    }
+
+    .modal .card {
+      max-width: 720px;
+      width: 100%;
+    }
+
+    .demo {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 10px;
+    }
+
+    .demo .head {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .demo .head b {
+      flex: 1;
+      font-size: 15px;
+    }
+
+    .demo dl {
+      margin: 10px 0 0;
+      display: grid;
+      grid-template-columns: 70px 1fr;
+      gap: 4px 10px;
+      font-size: 14px;
+    }
+
+    .demo dt {
+      color: var(--mute);
+    }
+
+    .demo dd {
+      margin: 0;
+    }
+
+    .demo .foot {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .demo .foot span {
+      flex: 1;
+      font-size: 13px;
+      color: var(--mute);
+    }
+
+    .tourcap {
+      background: var(--infobg);
+      border-left: 5px solid var(--brand);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    .tourcap p {
+      margin: 4px 0 0;
+      font-size: 14px;
+    }
+    .tour-case-label { margin: 12px 0 4px; color: var(--brand); font-size: 13px; font-weight: 750; letter-spacing: .015em; }
+    .tour-test-result { margin-left: 8px; }
+
+    .batch-summary {
+      margin: 0 0 14px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+    }
+
+    .batch-summary-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .batch-summary-head h3 { margin: 0; }
+
+    .case-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .case-card {
+      min-width: 0;
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--ok);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--ink);
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+      transition: border-color .15s, box-shadow .15s, transform .15s;
+    }
+
+    .case-card.fail { border-left-color: var(--bad); }
+    .case-card:hover { border-color: var(--brand); transform: translateY(-1px); }
+    .case-card.selected { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .case-card:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+    .case-card h4 { margin: 0 0 8px; font-size: 14px; line-height: 1.35; }
+    .case-card p { margin: 8px 0 0; color: var(--mute); font-size: 13px; }
+    .case-card .case-outcome { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+    .case-index { color: var(--mute); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+
+    .teach {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    .teachmsg {
+      margin-top: 8px;
+      font-size: 13.5px;
+    }
+
+    .evgrid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 800px) {
+      .evgrid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .ev td {
+      font-size: 13px;
+    }
+
+    /* Process workspace: white cards, espresso controls and a compact review-first layout. */
+    body, header, .card, .box, .msg { background: #fff; }
+    body { color: var(--ink); }
+    main { max-width: 1360px; padding: 18px 28px 48px; }
+    header { padding: 8px 28px; gap: 18px; box-shadow: 0 1px 5px rgba(48, 35, 27, .04); }
+    nav { align-self: stretch; gap: 12px; }
+    nav button { align-self: stretch; border-radius: 0; padding: 9px 8px 7px; }
+    nav button.on { background: transparent; color: var(--brand); box-shadow: inset 0 -2px 0 var(--brand); }
+    .btn { background: var(--brand); border-radius: 10px; }
+    .btn.ghost { background: #fff; }
+    .card, .box { border-radius: 12px; border-color: var(--line); box-shadow: 0 3px 14px rgba(48, 35, 27, .045); }
+    .card h3 { color: var(--brand); }
+    .upload-toolbar { margin-bottom: 16px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgba(48, 35, 27, .035); }
+    .upload-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .upload-main .spacer { flex: 1; }
+    .filename { min-width: 150px; max-width: 330px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); font-size: 13px; }
+    .upload-controls { display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+    .upload-controls .privacy { margin: 0; font-size: 12.5px; color: var(--mute); }
+    .revision-picker { display: flex; align-items: center; gap: 8px; min-width: min(100%, 420px); }
+    .revision-picker label { font-size: 12px; color: var(--mute); white-space: nowrap; }
+    .revision-picker select { width: 240px; max-width: 100%; margin: 0; }
+    #tourcap { margin-bottom: 12px; }
+    .process-result-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(420px, 1fr); gap: 18px; align-items: stretch; }
+    .decision-card, .evidence-card { margin: 0; border-radius: 12px; padding: 20px; box-shadow: 0 4px 16px rgba(48, 35, 27, .055); }
+    .decision-card.result { border-left: 1px solid var(--line); }
+    .decision-card { border-top: 3px solid var(--line); }
+    .decision-card.s-approved { border-top-color: var(--ok); }
+    .decision-card.s-needs_review { border-top-color: #C68B2C; }
+    .decision-card.s-needs_info { border-top-color: #7F7168; }
+    .decision-card.s-rejected { border-top-color: var(--bad); }
+    .decision-card h2 { margin: 18px 0 8px; font-size: clamp(32px, 3vw, 44px); line-height: 1.12; color: #252321; letter-spacing: -.035em; }
+    .decision-card > .row .chip { font-size: 14px; padding: 6px 13px; }
+    .decision-card .decisive-reason { color: #514B46; margin: 0 0 16px; }
+    .decision-facts { display: grid; gap: 8px; margin: 16px 0 18px; padding-bottom: 17px; border-bottom: 1px solid var(--line); }
+    .decision-vendor { font-size: clamp(20px, 2vw, 27px); line-height: 1.3; overflow-wrap: anywhere; }
+    .decision-amount { font-size: clamp(30px, 2.8vw, 40px); line-height: 1.2; font-weight: 750; letter-spacing: -.025em; }
+    .next-action { border-radius: 10px; background: #FAF8F6; padding: 12px 14px; margin: 10px 0 0; }
+    .next-action .label { margin: 0 0 3px; color: var(--brand); }
+    .next-action ul { margin-bottom: 0; }
+    .decision-actions { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--line); }
+    .decision-actions > b { display: block; margin-bottom: 5px; }
+    .bank-verification { display: grid; grid-template-columns: minmax(140px, .7fr) 1.3fr; gap: 6px 10px; align-items: center; margin: 10px 0; padding: 11px; background: #FAF8F6; border-radius: 9px; }
+    .bank-verification label { font-size: 13px; font-weight: 650; }
+    .bank-verification select, .bank-verification input { min-width: 0; width: 100%; }
+    .bank-verification small { grid-column: 1 / -1; line-height: 1.4; }
+    .settlement-audit { margin-top: 13px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: #FAF8F6; }
+    .settlement-audit p { margin: 4px 0; }
+    .reviewer-note { margin: 6px 0 8px !important; }
+    .decision-actions .action-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+    .decision-actions .action-buttons .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .procurement-recheck { border-left: 3px solid var(--warn); padding-left: 14px; margin-top: 12px; }
+    .po-audit, .decision-more { margin-top: 10px; }
+    .po-audit summary, .decision-more summary { color: var(--brand); cursor: pointer; }
+    .reject-btn { color: var(--bad) !important; border: 1px solid #D7A3A1 !important; background: #fff !important; }
+    .approve-block-reason { flex: 1 1 100%; color: #6B4E3D; font-size: 12px; line-height: 1.35; }
+    @media (max-width: 620px) { .bank-verification { grid-template-columns: 1fr; } .bank-verification small { grid-column: 1; } }
+    .evidence-card > h3 { margin: 0 0 12px; }
+    .evidence-card .two { margin: 0; align-items: start; }
+    .evidence-card .box { min-height: 172px; box-shadow: none; background: #fff; }
+    .evidence-card .box h4 { color: var(--ink); background: #F2F2F2; border-radius: 8px; padding: 7px 10px; margin: 0 0 9px; font-size: 16px; letter-spacing: 0; text-transform: none; }
+    .kv { grid-template-columns: minmax(78px, .68fr) 1.32fr; }
+    .ev { border-top: 1px solid var(--line); padding-top: 12px; }
+    .ev summary { color: var(--brand); }
+    .result { margin-top: 0; border-left: 0; }
+    .result h2 { color: var(--ink); }
+    .run-details { margin: 14px 0 0; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgba(48, 35, 27, .035); }
+    .run-details > summary { padding: 12px 16px; color: var(--brand); }
+    .run-details-body { padding: 0 16px 14px; }
+    .run-details-body .card { box-shadow: none; border: 0; padding: 6px 0 0; }
+    .run-details-body h3 { margin: 4px 0 8px; }
+    .run-checks { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .run-checks summary { color: var(--brand); }
+    .btn:focus-visible, nav button:focus-visible, .lnk:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid #8B654E; outline-offset: 3px; }
+    .btn.reject-btn:focus-visible { outline-color: var(--bad); }
+
+    @media (max-width: 980px) {
+      .process-result-grid { grid-template-columns: 1fr 1fr; }
+      .evidence-card .two { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+      main { padding: 12px 14px 32px; }
+      header { padding: 8px 14px; gap: 10px; }
+      header nav { order: 3; width: 100%; overflow-x: auto; }
+      header .sp { display: none; }
+      .upload-toolbar { padding: 12px; }
+      .upload-main { align-items: stretch; }
+      .upload-main > button, .upload-main > .choose-file { flex: 1 1 42%; }
+      .upload-main .filename { flex-basis: 100%; max-width: 100%; order: 3; }
+      .upload-main .spacer { display: none; }
+      .upload-controls { align-items: stretch; }
+      .revision-picker { align-items: flex-start; flex-direction: column; }
+      .revision-picker select { width: 100%; }
+      .process-result-grid { grid-template-columns: 1fr; }
+      .decision-card, .evidence-card { padding: 16px; }
+      .evidence-card .two { grid-template-columns: 1fr; }
+      .summary-facts { gap: 8px; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ============================================================
+       HEADER: logo, tabs, AI status, admin buttons
+       ============================================================ -->
+  <header>
+    <div class="logo">Invoice<b>Desk</b></div>
+
+    <nav>
+      <button id="t-run" class="on">Process</button>
+      <button id="t-dash">History</button>
+      <button id="t-replay">Replay</button>
+      <button id="t-ref">Reference</button>
+    </nav>
+
+    <div class="sp"></div>
+
+    <span id="engine" class="pill" aria-live="polite">…</span>
+    <button class="btn ghost sm" id="unlock" hidden>Unlock editing</button>
+    <button class="btn ghost sm" id="reset" aria-label="Reset demo data">Reset</button>
+  </header>
+
+  <main>
+
+    <div id="wake" class="err" role="status" hidden></div>
+
+    <!-- ==========================================================
+         TAB 1: PROCESS  (upload, tour, live progress, result)
+         ========================================================== -->
+    <section id="v-run">
+      <div class="upload-toolbar">
+        <div class="upload-main" id="drop" aria-label="Invoice upload toolbar">
+          <button class="btn choose-file" id="choose-file" type="button">Choose invoice</button>
+          <span class="filename" id="filename">No invoice selected</span>
+          <span class="spacer"></span>
+          <button class="btn ghost" id="demos" type="button">Demo invoices</button>
+          <button class="btn ghost" id="tour" type="button">Case tour</button>
+          <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*" hidden>
+        </div>
+        <div class="upload-controls">
+          <p class="privacy">Use sample or fake invoices only. Everything uploaded is visible to anyone with this link.</p>
+          <div class="revision-picker">
+            <label for="revision-of">Earlier case (optional correction)</label>
+            <select id="revision-of"><option value="">New invoice</option></select>
+          </div>
+        </div>
+        <div id="uerr"></div>
+      </div>
+
+      <div id="tourcap" aria-live="polite"></div>
+      <div id="result" aria-live="polite"></div>
+
+      <details id="run-details" class="run-details">
+        <summary id="run-details-summary">Run details · live progress appears here</summary>
+        <div class="run-details-body">
+          <div class="row" style="margin:8px 0">
+            <b>Processing trace</b>
+            <span id="runname" class="mute"></span>
+          </div>
+          <ul class="steps" id="steps" aria-live="polite"></ul>
+          <details class="run-checks" id="run-checks" hidden>
+            <summary>All checks</summary>
+            <table><tbody id="run-checks-body"></tbody></table>
+          </details>
+        </div>
+      </details>
+    </section>
+
+    <!-- ==========================================================
+         TAB 2: HISTORY  (business numbers, counts, runs, PO balances)
+         ========================================================== -->
+    <section id="v-dash" hidden>
+      <div class="biz" id="biz"></div>
+      <p class="mute" id="biznote" style="font-size:12.5px;margin:0 0 16px"></p>
+
+      <div class="stats" id="stats"></div>
+
+      <div class="grid" style="grid-template-columns:1fr 320px">
+        <div class="card">
+          <h3 style="display:flex;align-items:center;gap:10px">
+            History
+            <a class="btn ghost sm" id="export" href="/api/export.csv" style="margin-left:auto;text-decoration:none">Export CSV</a>
+          </h3>
+          <div id="hist"></div>
+        </div>
+
+        <div class="card">
+          <h3>PO balances</h3>
+          <div id="pos"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         TAB 3: REPLAY  (re-run past invoices, learned rules)
+         ========================================================== -->
+    <section id="v-replay" hidden>
+      <div class="card">
+        <h3>Replay past invoices</h3>
+        <p class="mute" style="margin-top:0">
+          Re-evaluate stored extracted invoice fields under the current policy, in order. Documents are not reread; a preview saves nothing.
+        </p>
+
+        <div class="row">
+          <div class="f" style="flex:1;min-width:170px">
+            <label>Accept automatically up to (% over the PO)</label>
+            <input type="number" id="rp-tol" step="0.5" min="0" max="10">
+          </div>
+          <div class="f" style="flex:1;min-width:170px">
+            <label>Send to review up to (%), escalate above</label>
+            <input type="number" id="rp-band" step="0.5" min="0" max="50">
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="rp-run">Replay all past invoices</button>
+          <button class="btn ghost" id="rp-apply">Apply these settings</button>
+        </div>
+
+        <div id="rp-out"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3>What the agent has learned</h3>
+        <div id="rp-rules"></div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         TAB 4: REFERENCE  (vendors, purchase orders, change log)
+         ========================================================== -->
+    <section id="v-ref" hidden>
+      <div class="row tools"><span id="data-source" class="pill">Reference data</span><span class="mute">Read-only here. Update the configured CSV/XLSX files on the server.</span></div>
+
+      <p class="mute">InvoiceDesk checks uploaded invoices against these vendors and purchase orders.</p>
+
+      <p class="mute" id="rules" style="margin:0 0 14px"></p>
+
+      <div class="grid" style="grid-template-columns:1fr">
+        <div class="card">
+          <h3 id="ref-vendor-heading">Registered vendors</h3>
+          <div id="ref-vendors"></div>
+        </div>
+        <div class="card">
+          <h3 id="ref-po-heading">Purchase orders</h3>
+          <div id="ref-pos"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <h3>Recent changes</h3>
+        <div id="ref-log"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ============================================================
+       POP-UP WINDOW (demo list, run details, add-vendor / add-PO forms)
+       ============================================================ -->
+  <div class="modal" id="modal">
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="mt">
+      <div class="row" style="margin-bottom:4px">
+        <b id="mt" style="flex:1;font-size:17px"></b>
+        <button class="btn ghost sm" id="mx">Close</button>
+      </div>
+      <div id="mb"></div>
+    </div>
+  </div>
+
+
+  <script src="config.js"></script>
+  <script>
+    /* ============================================================
+       A. SMALL HELPERS
+       ============================================================ */
+
+    // Short names for finding page elements
+    const $ = (selector) => document.querySelector(selector);
+
+    const API_BASE = String(window.INVOICEDESK_API || '').replace(/\/+$/, '');
+    const apiUrl = (p) => API_BASE + p;
+    $('#export').href = apiUrl('/api/export.csv');
+
+    // Makes text safe to place inside HTML
+    const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;'
+    }[c]));
+
+    // Words shown for each decision
+    const LBL = {
+      approved: 'Approved',
+      needs_review: 'Needs review',
+      needs_info: 'On hold',
+      rejected: 'Rejected'
+    };
+
+    // The steps shown in the live progress list: [stage id from the server, label on screen]
+    const STEPS = [
+      ['ingest', 'File'],
+      ['extract', 'Read invoice'],
+      ['validate', 'Required fields'],
+      ['vendor', 'Vendor and bank'],
+      ['duplicates', 'Duplicates'],
+      ['po_match', 'Purchase order'],
+      ['amounts', 'Amount'],
+      ['decision', 'Decision']
+    ];
+
+    // Short labels for each check result
+    const OC = {
+      ok: 'OK',
+      info: 'INFO',
+      info_needed: 'INFO NEEDED',
+      review: 'REVIEW',
+      reject: 'REJECT'
+    };
+
+    // Fields shown in the Evidence table: [field name, label on screen]
+    const FIELDS = [
+      ['vendor_name', 'Vendor'],
+      ['invoice_number', 'Invoice number'],
+      ['invoice_date', 'Invoice date'],
+      ['due_date', 'Due date'],
+      ['po_reference', 'PO'],
+      ['subtotal', 'Subtotal'],
+      ['tax', 'Tax'],
+      ['total', 'Total'],
+      ['bank_account_last4', 'Bank last 4']
+    ];
+
+    // Formats an amount, e.g. money(1250, 'USD') -> "$1,250.00"
+    const money = (n, c = 'USD') => {
+      if (n == null) return 'Not available';
+      const prefix = (c === 'USD') ? '$' : c + ' ';
+      return prefix + Number(n).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    };
+    const invoiceMoney = (n, c) => String(c ?? '').trim() ? money(n, String(c).trim()) : (n == null ? 'Not available' : `${Number(n).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 })} (currency unknown)`);
+    const moneyWithCurrency = (n, c) => n == null ? 'Not available' : `${String(c || 'Currency unknown').trim()} ${Number(n).toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 })}`;
+
+    // Coloured decision tag, e.g. chip('approved')
+    const chip = (status) => `<span class="chip s-${status}">${LBL[status] || status}</span>`;
+
+    // Builds the options object for a JSON POST request
+    const post = (body) => ({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    // Sums like { USD: 100, EUR: 50 } -> "$100.00 · EUR 50.00"
+    const moneyByCurrency = (o) =>
+      Object.entries(o || {}).map(([cur, value]) => money(value, cur)).join(' · ') || 'Not available';
+
+    // Sentence describing the current rules (shown on the Reference tab)
+    const rulesText = (r) =>
+      `PO tolerance +${r.toleranceAutoPct}% · review up to ${r.reviewBandPct}%, escalate above · ` +
+      `duplicate window ${r.nearDuplicateDays} days · minimum read confidence ${Math.round(r.minConfidence * 100)}%`;
+
+
+    /* ============================================================
+       B. TALKING TO THE SERVER
+       ============================================================ */
+
+    // Calls the server. Adds the admin key to every change (POST/DELETE) when editing is unlocked.
+    async function api(path, options) {
+      if (window._key && options && options.method && options.method !== 'GET') {
+        options = {
+          ...options,
+          headers: { ...(options.headers || {}), 'x-admin-key': window._key }
+        };
+      }
+
+      let response;
+      try { response = await fetch(apiUrl(path), options); }
+      catch { throw new Error('Cannot reach the server. If it was idle it may be waking up. Try again in a moment.'); }
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        const error = new Error(data.error || ('Request failed (' + response.status + ')'));
+        error.status = response.status;
+        throw error;
+      }
+      return data;
+    }
+
+
+    /* ============================================================
+       C. PAGE STATE
+       ============================================================ */
+
+    let busy = false;   // true while one invoice is being processed
+    let batchBusy = false; // keeps run controls locked between cases in a demo or tour
+    let processEpoch = 0;
+    let cancelActiveStream = null;
+    let completedTourRuns = [];
+    let selectedTourCase = -1;
+
+    // The admin key is remembered for this browser tab only
+    try {
+      window._key = sessionStorage.getItem('adminKey') || '';
+    } catch {
+      window._key = '';
+    }
+
+    // Editing is allowed when the site is not locked, or when the admin key has been entered
+    const canEdit = () => !window._locked || !!window._key;
+
+
+    /* ============================================================
+       D. TABS
+       ============================================================ */
+
+    function tab(name) {
+      ['run', 'dash', 'replay', 'ref'].forEach((k) => {
+        $('#v-' + k).hidden = (name !== k);
+        $('#t-' + k).classList.toggle('on', name === k);
+      });
+
+      if (name === 'dash') loadDash();
+      if (name === 'replay') loadReplay();
+    }
+
+    $('#t-run').onclick = () => tab('run');
+    $('#t-dash').onclick = () => tab('dash');
+    $('#t-ref').onclick = () => tab('ref');
+    $('#t-replay').onclick = () => tab('replay');
+
+
+    /* ============================================================
+       E. LIVE PROGRESS LIST (the step-by-step run view)
+       ============================================================ */
+
+    // Draws all steps as "waiting"
+    function drawSteps() {
+      $('#steps').innerHTML = STEPS.map(([id, title]) => `
+        <li id="s-${id}" class="st-pending">
+          <div class="top">
+            <span class="dot">·</span>
+            <div>
+              <div class="tt">${title}</div>
+              <div class="sm"></div>
+            </div>
+          </div>
+          <div class="drawer"></div>
+        </li>
+      `).join('');
+
+      // Steps with extra detail open and close when clicked
+      document.querySelectorAll('#steps li').forEach((li) => {
+        li.onclick = () => {
+          if (li.classList.contains('more')) li.classList.toggle('open');
+        };
+      });
+    }
+
+    // Detail shown when a step is opened: either the list of checks, or the fields read from the invoice
+    function drawer(event) {
+      const d = event.detail;
+
+      if (Array.isArray(d)) {
+        return d.map((c) => `<div><b>${esc(c.label)}:</b> ${esc(c.detail)}</div>`).join('');
+      }
+
+      if (d && typeof d === 'object') {
+        const keys = [
+          ['vendor_name', 'Vendor'],
+          ['invoice_number', 'Invoice #'],
+          ['invoice_date', 'Date'],
+          ['total', 'Total'],
+          ['po_reference', 'PO'],
+          ['bank_account_last4', 'Bank last 4']
+        ];
+        return keys.map(([field, label]) =>
+          `<div><b>${label}:</b> ${d[field] == null ? 'not found' : esc(d[field])}</div>`
+        ).join('');
+      }
+
+      return '';
+    }
+
+    // Called for every live event from the server: updates one step
+    function onEvent(event) {
+      if (event.type !== 'stage') return;
+
+      const li = $('#s-' + event.stage);
+      if (!li) return;
+
+      // Keep the step open if the user had opened it
+      const wasOpen = li.classList.contains('open');
+      li.className = 'st-' + event.status + (wasOpen ? ' open' : '');
+
+      // Symbol inside the circle
+      li.querySelector('.dot').textContent = ({
+        running: '…',
+        done: '✓',
+        warn: '!',
+        fail: '✕',
+        error: '✕',
+        skipped: 'Skipped'
+      })[event.status] || '·';
+
+      // Still running: nothing more to show yet
+      if (event.status === 'running') {
+        li.querySelector('.sm').textContent = '';
+        return;
+      }
+
+      // Tidy the summary text (the Decision step shows its text at the end instead)
+      let summary = (event.stage === 'decision') ? '' : (event.summary || '');
+      const aiFellBack = /AI reader unavailable/.test(summary);
+
+      summary = summary
+        .replace(/\s*AI reader unavailable.*$/, '')
+        .replace(/\s*\((confidence|\d+ page)[^)]*\)\.?/, '')
+        .replace(/\.$/, '');
+
+      if (aiFellBack) summary += ' · AI unavailable, used offline reader';
+
+      li.querySelector('.sm').textContent = summary;
+
+      // Add the click-to-expand detail
+      const detailHtml = drawer(event);
+      if (detailHtml && event.stage !== 'ingest') {
+        li.querySelector('.drawer').innerHTML = detailHtml;
+        li.classList.add('more');
+      }
+    }
+
+    // After the run: mark unused steps and show the final decision on the last step
+    function finishSteps(run) {
+      document.querySelectorAll('#steps li.st-pending').forEach((li) => {
+        li.querySelector('.sm').textContent = 'Not needed';
+      });
+
+      const decisionStep = $('#s-decision');
+      if (decisionStep && run) {
+        decisionStep.querySelector('.sm').textContent = LBL[run.decision_status] || '';
+      }
+    }
+
+    // Listens to the live event stream for one job until it ends
+    function stream(jobId, epoch) {
+      return new Promise((resolve, reject) => {
+        const source = new EventSource(apiUrl('/api/jobs/' + jobId + '/events'));
+        let finished = false;
+        const close = () => {
+          if (finished) return;
+          finished = true;
+          source.close();
+          if (cancelActiveStream === cancel) cancelActiveStream = null;
+        };
+        const cancel = () => { close(); resolve(null); };
+        cancelActiveStream = cancel;
+
+        source.onmessage = (message) => {
+          if (epoch !== processEpoch) { cancel(); return; }
+          const event = JSON.parse(message.data);
+          onEvent(event);
+
+          if (event.type === 'end') {
+            close();
+            resolve(event.run_id);
+          }
+          if (event.type === 'fatal') {
+            close();
+            reject(new Error(event.message));
+          }
+        };
+
+        source.onerror = () => {
+          if (!finished && source.readyState === EventSource.CLOSED) {
+            close();
+            reject(new Error('Lost connection to the server. The run may still finish: check History.'));
+          }
+        };
+      });
+    }
+
+
+    /* ============================================================
+       F. RUNNING ONE INVOICE
+       ============================================================ */
+
+    // Starts a job, shows live progress, then shows the result card
+    async function runJob(start, label, { allowBatch = false, retryRateLimit = false } = {}) {
+      if (busy || (batchBusy && !allowBatch)) return;
+      const epoch = processEpoch;
+
+      busy = true;
+      setBusy(true);
+      $('#uerr').innerHTML = '';
+      $('#result').innerHTML = '';
+      $('#run-checks').hidden = true;
+      $('#run-checks-body').innerHTML = '';
+      $('#run-details').open = true;
+      $('#run-details-summary').textContent = 'Run details · processing';
+      drawSteps();
+      $('#runname').textContent = label;
+
+      try {
+        let started;
+        while (true) {
+          if (epoch !== processEpoch) return null;
+          try { started = await start(); break; }
+          catch (e) {
+            if (!retryRateLimit || e.status !== 429 || !/^Too many requests/.test(e.message)) throw e;
+            $('#uerr').innerHTML = '<div class="err" role="status">The demo request limit was reached. The remaining cases will resume in about a minute.</div>';
+            await new Promise((resolve) => setTimeout(resolve, 61_000));
+          }
+        }
+        if (epoch !== processEpoch) return null;
+        $('#uerr').innerHTML = '';
+        const { job } = started;
+        const sandbox = window._sb || null;
+        const runId = await stream(job, epoch);
+        if (epoch !== processEpoch || !runId) return null;
+        const run = await api('/api/runs/' + runId + (sandbox ? '?sandbox=' + sandbox : ''));
+        if (epoch !== processEpoch) return null;
+        if (sandbox) run._sandbox = sandbox;
+
+        finishSteps(run);
+
+        // If the AI was supposed to be on but the offline reader did the work, say so in the header
+        if (window._engine === 'ai' && run.extracted?._engine === 'offline') {
+          $('#engine').textContent = 'Offline reader';
+          $('#engine').classList.add('off');
+        }
+
+        $('#result').innerHTML = resultHTML(run);
+        bindOverride(run, $('#result'));
+        const checks = run.checks || [];
+        $('#run-checks-body').innerHTML = checks.map((c) => `<tr><td><span class="oc oc-${c.outcome}">${OC[c.outcome] || esc(c.outcome)}</span></td><td><b>${esc(c.label)}</b></td><td>${esc(c.detail)}</td></tr>`).join('');
+        $('#run-checks').hidden = false;
+        $('#run-details-summary').textContent = `Run details · complete · ${checks.length} checks`;
+        $('#run-details').open = false;
+        if (!sandbox) refreshRevisionOptions();
+        return run;
+
+      } catch (e) {
+        if (epoch === processEpoch) {
+          $('#uerr').innerHTML = `<div class="err">${esc(e.message)}</div>`;
+          $('#run-details-summary').textContent = 'Run details · processing stopped';
+        }
+
+      } finally {
+        if (epoch === processEpoch) {
+          busy = false;
+          setBusy(batchBusy);
+        }
+      }
+    }
+
+    // Greys out the upload and demo buttons while a run is in progress
+    function setBusy(isBusy) {
+      document.querySelectorAll('#demos,#tour,.demo .btn,#runall').forEach((el) => {
+        el.disabled = isBusy;
+        el.style.pointerEvents = isBusy ? 'none' : '';
+        el.style.opacity = isBusy ? .6 : '';
+      });
+    }
+
+    function clearTourForUpload(filename) {
+      processEpoch += 1;
+      if (cancelActiveStream) cancelActiveStream();
+      cancelActiveStream = null;
+      busy = false;
+      batchBusy = false;
+      window._sb = null;
+      completedTourRuns = [];
+      selectedTourCase = -1;
+      $('#tourcap').innerHTML = '';
+      $('#result').innerHTML = '';
+      $('#filename').textContent = filename;
+      $('#uerr').innerHTML = '';
+      $('#run-checks').hidden = true;
+      $('#run-checks-body').innerHTML = '';
+      $('#runname').textContent = '';
+      drawSteps();
+      $('#run-details').open = true;
+      $('#run-details-summary').textContent = 'Run details · starting upload';
+      setBusy(false);
+    }
+
+    // Uploading a real file
+    function upload(file) {
+      if (!file) return;
+      clearTourForUpload(file.name);
+
+      if (file.size > 15 * 1024 * 1024) {
+        $('#uerr').innerHTML = '<div class="err">File is too large (15 MB max).</div>';
+        return;
+      }
+
+      runJob(() => {
+        const form = new FormData();
+        form.append('file', file);
+        if ($('#revision-of').value) form.append('revision_of', $('#revision-of').value);
+        return api('/api/process', { method: 'POST', body: form });
+      }, file.name);
+    }
+
+    $('#file').onchange = (e) => {
+      upload(e.target.files[0]);
+      e.target.value = '';
+    };
+
+    ['dragover', 'dragenter'].forEach((name) => {
+      $('#drop').addEventListener(name, (e) => {
+        e.preventDefault();
+        $('#drop').classList.add('over');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((name) => {
+      $('#drop').addEventListener(name, (e) => {
+        e.preventDefault();
+        $('#drop').classList.remove('over');
+      });
+    });
+
+    $('#drop').addEventListener('drop', (e) => upload(e.dataTransfer.files[0]));
+
+    async function refreshRevisionOptions() {
+      try {
+        const runs = await api('/api/runs');
+        const choices = runs.filter((r) => r.decision === 'needs_info' && r.actionable && !r.superseded_by);
+        $('#revision-of').innerHTML = '<option value="">New invoice</option>' + choices.map((r) => `<option value="${esc(r.id)}">${esc(r.invoice_number || r.source_name || r.id)} · ${esc(r.id)}</option>`).join('');
+      } catch { /* Keep upload available if history cannot be loaded. */ }
+    }
+
+    // Running one of the built-in demo invoices
+    const runSample = (sample, options = {}) => {
+      $('#filename').textContent = sample.file;
+      return runJob(() => api('/api/process', post({ sample: sample.file })), sample.name, options);
+    };
+
+    $('#choose-file').onclick = () => $('#file').click();
+
+
+    /* ============================================================
+       G. THE RESULT CARD
+       ============================================================ */
+
+    function resultHTML(r, inModal) {
+      const d = r.decision;
+      const x = r.extracted || {};
+      const m = r.matched || {};
+      const status = r.decision_status || d.status;
+      const currency = x.currency || null;
+      const checks = r.checks || [];
+      const closedPoCheck = checks.find((c) => c.id === 'po' && /closed PO/i.test(c.detail || ''));
+      const bankChangeHold = checks.some((c) => c.id === 'bank_notice' && c.outcome === 'review');
+      const bankOtherBlocker = bankChangeHold && checks.find((c) => !['bank', 'bank_notice'].includes(c.id) && ['review', 'reject', 'info_needed'].includes(c.outcome));
+      const billingEvidenceBlock = checks.find((c) => c.id === 'billing_evidence' && c.outcome !== 'ok');
+      const ownershipUnresolved = !m.vendor_id || !m.po || !m.po_vendor_id;
+      const ownershipMismatch = !!m.vendor_id && !!m.po_vendor_id && m.vendor_id !== m.po_vendor_id;
+      const ownershipBlocked = ownershipUnresolved || ownershipMismatch;
+      const ownershipBlockReason = 'Procurement must confirm a PO belonging to this vendor.';
+      const approvalBlocked = !!billingEvidenceBlock || !!closedPoCheck || ownershipBlocked || (!!r.procurement?.required && !r.procurement?.recheck_ready) || !!bankOtherBlocker;
+      const approvalBlockReason = billingEvidenceBlock?.detail || closedPoCheck?.detail || (ownershipBlocked ? ownershipBlockReason : '') || (bankOtherBlocker ? `${bankOtherBlocker.label}: ${bankOtherBlocker.detail}` : '') || d.reasons?.join(' ') || 'Recheck must pass all current invoice checks before approval.';
+      const poMatch = closedPoCheck && /closed PO (PO-[A-Z0-9_-]+(?:\.[A-Z0-9_-]+)*)/i.exec(closedPoCheck.detail);
+      const tourCase = r.tour_case || null;
+      const tourVendor = x.vendor_name || m.vendor_name || 'Vendor not available';
+      const tourInvoice = x.invoice_number || 'Invoice number unavailable';
+      const headline = tourCase ? `${tourVendor} · ${tourInvoice}` : poMatch ? `${poMatch[1]} is closed.` : String(d.headline || '').replace(/^(Approved for payment|On hold|Needs a person to review[^:]*|Rejected):\s*/, '');
+      const decisiveReason = closedPoCheck?.detail || d.reasons?.[0] || d.headline || 'Decision recorded by the rules engine.';
+      const canSettle = ['needs_review', 'needs_info'].includes(status) && canEdit() && !window._sb && !r._sandbox && !r.superseded_by && r.actionable !== false && !r.override;
+      const currencyLabel = x.currency ? esc(x.currency) : 'Currency unknown';
+      const changeSentenceRaw = String(x.notes || '').split(/(?<=[.!?])\s+/).find((s) => /\b(?:bank|account|remittance|payment details)\b.{0,100}\b(?:change|chang|updated|new|replace|verify|confirm)|\b(?:change|chang|updated|new|replace|verify|confirm)\b.{0,100}\b(?:bank|account|remittance|payment details)\b/i.test(s));
+      const changeSentence = changeSentenceRaw?.replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b/gi, '[redacted bank details]').replace(/\d(?:[\s().-]*\d){7,}/g, '[redacted phone or account]');
+      const verification = r.override?.verification;
+      const sourceLabel = { vendor_master: 'Vendor master', trusted_contact_on_file: 'Trusted contact on file', procurement_approved_source: 'Procurement-approved source' };
+      const methodLabel = { phone_call_to_verified_number_on_file: 'Call to the verified number on file', secure_vendor_channel: 'Secure vendor channel', in_person: 'In person' };
+      const outcomeLabel = { confirmed: 'Confirmed', unable_to_verify: 'Unable to verify', disputed: 'Disputed' };
+      const checksHTML = checks.map((c) => `<tr><td><span class="oc oc-${c.outcome}">${OC[c.outcome] || esc(c.outcome)}</span></td><td><b>${esc(c.label)}</b></td><td>${esc(c.detail)}</td></tr>`).join('');
+
+      return `
+        <div class="process-result-grid">
+          <article class="card decision-card result s-${esc(status)}">
+            <div class="row">${chip(status)} ${r.override ? '<span class="chip s-needs_info">Settled by a person</span>' : ''}</div>
+            ${tourCase ? `<div class="tour-case-label">Tour · Case ${tourCase.index} of ${tourCase.total} · ${esc(tourCase.title)} <span class="oc oc-ok tour-test-result">${tourCase.passed ? 'Test passed' : 'Test did not pass'}</span></div>` : ''}
+            <h2>${esc(headline)}</h2>
+            ${closedPoCheck ? '' : `<p class="decisive-reason">${esc(decisiveReason)}</p>`}
+            <div class="summary-facts">
+              ${tourCase ? '' : `<div class="decision-vendor">${esc(tourVendor)}</div>`}
+              <div class="decision-amount">${invoiceMoney(x.total, currency)}</div>
+            </div>
+            ${r.revision_of ? `<p class="mute">Revision of <b>${esc(r.revision_of)}</b>${x.revision_changes?.length ? ` · changes flagged: ${esc(x.revision_changes.join('; '))}` : ''}</p>` : ''}
+            ${r.superseded_by ? `<p class="mute">Superseded by <b>${esc(r.superseded_by)}</b>. This version cannot be settled separately.</p>` : ''}
+            ${r.duplicate_of ? `<p class="mute">Non-actionable resend of <b>${esc(r.duplicate_of)}</b>; the existing hold remains active.</p>` : ''}
+            ${r.procurement?.recheck_ready ? `<p class="chip s-needs_info">Procurement recheck passed · ready for reviewer approval${r.procurement.authorized_po ? ` against ${esc(r.procurement.authorized_po)}` : ''}</p>` : ''}
+            ${!r.override && d.actions?.length ? `<div class="next-action"><div class="label">Next action</div><ul>${d.actions.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+            ${canSettle ? `<div class="decision-actions"><b>Your decision</b>${bankChangeHold ? `
+              <div class="bank-verification" data-bank-verification>
+                <label for="verify-outcome-${r.id}">Bank-change verification outcome</label>
+                <select id="verify-outcome-${r.id}" data-verification="outcome"><option value="">Choose an outcome</option><option value="confirmed">Confirmed</option><option value="unable_to_verify">Unable to verify</option><option value="disputed">Disputed</option></select>
+                <label for="verify-source-${r.id}">Trusted contact source</label>
+                <select id="verify-source-${r.id}" data-verification="contact_source"><option value="">Choose a source</option><option value="vendor_master">Vendor master</option><option value="trusted_contact_on_file">Trusted contact on file</option><option value="procurement_approved_source">Procurement-approved source</option></select>
+                <label for="verify-method-${r.id}">Verification method</label>
+                <select id="verify-method-${r.id}" data-verification="method"><option value="">Choose a method</option><option value="phone_call_to_verified_number_on_file">Call to verified number on file</option><option value="secure_vendor_channel">Secure vendor channel</option><option value="in_person">In person</option></select>
+                <label for="verify-note-${r.id}">Short note or reference</label>
+                <input id="verify-note-${r.id}" data-verification="note" maxlength="240" type="text" placeholder="What was confirmed? Do not enter phone or bank details">
+                <small class="mute">Reviewer-reported evidence only. Matching last four digits alone cannot confirm a bank change. Do not enter phone numbers or full bank details.</small>
+              </div>` : ''}<input class="reviewer-note" type="text" id="note-${r.id}" placeholder="Reviewer note (optional)"><div class="action-buttons"><button class="btn" data-ov="approved" ${approvalBlocked ? `disabled data-permanently-blocked aria-describedby="approval-block-${r.id}"` : (bankChangeHold ? `disabled aria-describedby="approval-block-${r.id}"` : '')}>Approve invoice</button><button class="btn ghost reject-btn" data-ov="rejected">Reject invoice</button>${approvalBlocked || bankChangeHold ? `<small class="approve-block-reason" id="approval-block-${r.id}" role="status">${approvalBlocked ? `Approve unavailable: ${esc(approvalBlockReason)}` : 'Approval requires confirmed verification from a trusted source, a method, and a short note.'}</small>` : ''}</div>${teachHTML(r)}<div class="teachmsg" id="tm-${r.id}"></div></div>` : ''}
+            ${r.procurement?.history?.length ? `<details class="po-audit"><summary>Procurement audit</summary><div class="mute">Invoice reference ${esc(r.procurement.original_po_reference || 'not recorded')}${r.procurement.authorized_po ? ` · authorized ${esc(r.procurement.authorized_po)}` : ''}${r.procurement.history.map((e) => `<div>${esc(e.at)} · ${esc(e.reviewer || 'AP reviewer')} · ${esc(e.outcome)}${e.note ? ` · ${esc(e.note)}` : ''}${e.authorized_replacement_po ? ` · replacement ${esc(e.authorized_replacement_po)}` : ''}</div>`).join('')}</div></details>` : ''}
+            ${r.settlement_audit?.length ? `<details class="po-audit"><summary>Settlement audit (${r.settlement_audit.length})</summary><div class="mute">${r.settlement_audit.map((e) => `<div>${esc(e.at)} · ${esc(e.actor_id || 'No authenticated actor ID')} (${esc(e.actor_type)}) · ${esc(e.action)} ${esc(e.outcome)} · invoice ${esc(e.invoice_number || 'unknown')} · PO ${esc(e.po || 'unresolved')} · ${esc(e.reason)}</div>`).join('')}</div></details>` : ''}
+            ${r.procurement?.required && ['needs_review', 'needs_info'].includes(status) && canEdit() && !window._sb && !r._sandbox ? `
+              <div class="actions procurement-recheck">
+                <b>Procurement recheck</b>
+                <p class="mute">Rechecks this stored invoice against current vendor data, PO status, currency, and remaining balance. The printed PO reference stays on the invoice.</p>
+                <label for="replacement-po-${r.id}">Authorized replacement PO (optional)</label>
+                <input id="replacement-po-${r.id}" type="text" maxlength="30" placeholder="Leave blank to recheck ${esc(r.procurement.authorized_po || r.procurement.original_po_reference || 'the original PO')}" value="">
+                <input type="text" id="recheck-note-${r.id}" placeholder="Procurement authorization note (required for a replacement)">
+                <button class="btn ghost" data-recheck>Recheck existing invoice</button>
+              </div>` : ''}
+            ${d.what_would_change?.length ? `<details class="decision-more"><summary>What would change this decision?</summary><ul>${d.what_would_change.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
+            ${d.vendor_message ? `<details class="decision-more"><summary>Message to vendor</summary><div class="msg">${esc(d.vendor_message)}</div></details>` : ''}
+            ${r.override ? `<div class="settlement-audit"><p><b>Original decision:</b> ${esc(LBL[r.override.from] || r.override.from)}${bankChangeHold ? ' — bank-change instruction detected.' : (d.reasons?.[0] ? ` — ${esc(d.reasons[0])}` : '')}</p><p><b>Final decision:</b> ${esc(LBL[r.override.to] || r.override.to)} by ${esc(r.override.reviewer || 'Reviewer')}, ${esc(r.override.at || 'time not recorded')}.</p>${r.override.to === 'approved' && bankChangeHold ? (verification ? `<p><b>Reviewer-reported verification:</b> ${esc(outcomeLabel[verification.outcome] || verification.outcome)}${verification.contact_source ? ` · ${esc(sourceLabel[verification.contact_source] || verification.contact_source)}` : ''}${verification.method ? ` · ${esc(methodLabel[verification.method] || verification.method)}` : ''}${verification.note ? ` · ${esc(verification.note)}` : ''}</p>` : '<p><b>Approved manually · verification details not recorded.</b></p>') : ''}${r.override.note ? `<p>Reviewer note: “${esc(r.override.note)}”</p>` : ''}</div>` : ''}
+            ${['needs_review', 'needs_info'].includes(status) && r.actionable === false ? '<p class="mute">This resend is non-actionable. Review the linked active case instead.</p>' : ''}
+            ${['needs_review', 'needs_info'].includes(status) && !canEdit() ? '<p class="mute">Unlock editing to approve or reject.</p>' : ''}
+          </article>
+          <article class="card evidence-card">
+            <h3>Evidence</h3>
+            <div class="two">
+              <div class="box"><h4>Invoice</h4><div class="kv">
+                <span>Vendor</span><span>${esc(x.vendor_name || 'Not available')}</span>
+                <span>Number</span><span>${esc(x.invoice_number || 'Not available')}</span>
+                <span>Date</span><span>${esc(x.invoice_date || 'Not available')}</span>
+                <span>Due date</span><span>${esc(x.due_date || 'Not available')}</span>
+                <span>Total</span><span><b>${invoiceMoney(x.total, currency)}</b> <small class="mute">${currencyLabel}</small></span>
+                <span>PO</span><span>${esc(x.po_reference || 'Not printed')}</span>
+                <span>Bank account</span><span>${x.bank_account_last4 ? `•••• ${esc(x.bank_account_last4)} <small class="mute">(Source: Invoice)</small>` : 'Not available'}</span>
+                ${bankChangeHold ? `<span>Bank-change instruction</span><span>${changeSentence ? `“${esc(changeSentence)}”` : 'Detected in invoice text'} <small class="mute">(Source: Invoice)</small></span>` : ''}
+              </div></div>
+              <div class="box"><h4>Our records</h4><div class="kv">
+                <span>Vendor</span><span>${esc(m.vendor_name || 'Not found')}</span>
+                <span>PO</span><span>${m.po ? esc(m.po) + (m.po_inferred ? ' (guessed)' : '') : 'None'}</span>
+                <span>PO status</span><span>${m.po_status ? esc(m.po_status === 'open' ? 'Open' : 'Closed') : 'Not found'}</span>
+                <span>PO total</span><span>${moneyWithCurrency(m.po_amount, m.po_currency)}</span>
+                <span>Vendor bank account</span><span>${m.vendor_bank_last4 ? `•••• ${esc(m.vendor_bank_last4)} <small class="mute">(Source: Vendor master)</small>` : 'Not available in vendor master'}</span>
+                <span>Remaining before decision</span><span>${moneyWithCurrency(m.po_remaining_before, m.po_currency)}</span>
+                ${r.override?.po_balance_effect?.remaining_after != null && r.override.to === 'approved' ? `<span>Remaining after approval</span><span>${moneyWithCurrency(r.override.po_balance_effect.remaining_after, r.override.po_balance_effect.currency)}</span>` : ''}
+              </div></div>
+            </div>
+            ${bankChangeHold ? '<p class="mute">Matching last four digits alone cannot confirm a bank change.</p>' : ''}
+            ${r.explanation ? `<p class="mute">${esc(r.explanation)}</p>` : ''}
+            ${r.has_file || r.evidence ? `<details class="ev" data-run="${esc(r.id)}"><summary>Original document and extracted evidence</summary><div class="evb"></div></details>` : ''}
+            ${inModal ? `<details open><summary>All checks (${checks.length})</summary><table><tbody>${checksHTML}</tbody></table><p class="mute">Run ${esc(r.id)} · ${r.duration_ms || 0} ms</p></details>` : ''}
+          </article>
+        </div>
+      `;
+    }
+
+    // "Teach the agent" buttons, shown only when the invoice was flagged for a bank change or an overage
+    function teachHTML(r) {
+      const checks = r.checks || [];
+
+      const bankChange =
+        checks.some((c) => c.id === 'bank' && c.outcome === 'review') &&
+        r.matched?.vendor_id &&
+        r.extracted?.bank_account_last4;
+
+      const overage =
+        checks.some((c) => c.id === 'amount' && c.outcome === 'review' && c.variance > 0) &&
+        r.matched?.po;
+
+      if (!bankChange && !overage) return '';
+
+      return `
+        <div class="teach">
+          <b>Teach the agent</b> (needs the note above)
+          ${bankChange ? '<button class="btn ghost sm" data-teach="bank_verified">This bank change is verified</button>' : ''}
+          ${overage ? `<button class="btn ghost sm" data-teach="po_overage">Accept this overage on ${esc(r.matched.po)}</button>` : ''}
+        </div>
+      `;
+    }
+
+
+    /* ============================================================
+       H. EVIDENCE PANEL (original document next to what was read)
+       ============================================================ */
+
+    function bindEvidence(run, root) {
+      root.querySelectorAll('details.ev').forEach((details) => {
+        if (details.dataset.b) return;      // already wired up
+        details.dataset.b = 1;
+
+        details.addEventListener('toggle', () => {
+          if (!details.open || details.dataset.done) return;
+          details.dataset.done = 1;
+
+          const sandbox = run._sandbox || window._sb;
+          const fileUrl = apiUrl('/api/runs/' + run.id + '/file' + (sandbox ? '?sandbox=' + sandbox : ''));
+          const isImage = run.source?.kind === 'image';
+          const evidence = run.evidence;
+          const x = run.extracted || {};
+
+          // Left side: the original document
+          let left;
+          if (run.has_file) {
+            const viewer = isImage
+              ? `<img src="${fileUrl}" alt="Original invoice" style="max-width:100%;border:1px solid var(--line);border-radius:8px">`
+              : `<iframe src="${fileUrl}" title="Original invoice" style="width:100%;height:540px;border:1px solid var(--line);border-radius:8px"></iframe>`;
+            left = viewer + `<p><a href="${fileUrl}" target="_blank" rel="noopener">Open the original in a new tab</a></p>`;
+          } else {
+            left = '<p class="mute">The original file is not stored for this run.</p>';
+          }
+
+          // Right side: each field and the line of text it came from
+          const rows = FIELDS
+            .filter(([key]) => x[key] != null)
+            .map(([key, label]) => {
+              const isMoney = ['subtotal', 'tax', 'total'].includes(key);
+              const value = isMoney ? invoiceMoney(x[key], x.currency) : esc(x[key]);
+
+              let source;
+              if (!evidence) source = '<span class="mute">read by vision (no text layer)</span>';
+              else if (evidence[key]) source = `<code>${esc(evidence[key])}</code>`;
+              else source = '<span class="mute">not found in the text</span>';
+
+              return `<tr><td><b>${label}</b></td><td>${value}</td><td>${source}</td></tr>`;
+            }).join('');
+
+          // Warning for any instruction-like text found inside the document
+          const injectionWarnings = (x.injection_flags || []).map((text) =>
+            `<div class="err">Instruction-like text found in the document and ignored: <code>${esc(text)}</code></div>`
+          ).join('');
+
+          details.querySelector('.evb').innerHTML = `
+            <div class="evgrid">
+              <div>${left}</div>
+              <div>
+                <table class="ev">
+                  <thead><tr><th>Field</th><th>Read as</th><th>Where in the document</th></tr></thead>
+                  <tbody>${rows}</tbody>
+                </table>
+                ${injectionWarnings}
+              </div>
+            </div>
+          `;
+        });
+      });
+    }
+
+
+    /* ============================================================
+       I. APPROVE / REJECT AND "TEACH THE AGENT" BUTTONS
+       ============================================================ */
+
+    function bindOverride(run, root) {
+      bindEvidence(run, root);
+
+      const verificationControls = [...root.querySelectorAll('[data-verification]')];
+      if (verificationControls.length) {
+        const approve = root.querySelector('[data-ov="approved"]');
+        const refreshApprovalAvailability = () => {
+          const values = Object.fromEntries(verificationControls.map((el) => [el.dataset.verification, el.value.trim()]));
+          const genericNote = /^(approved?|confirmed?|verified?|done|ok|yes|called|checked|complete)$/i.test(values.note);
+          const ready = values.outcome === 'confirmed' && !!values.contact_source && !!values.method && values.note.length >= 3 && !genericNote;
+          if (approve && !approve.hasAttribute('data-permanently-blocked')) approve.disabled = !ready;
+          const message = root.querySelector('.approve-block-reason');
+          if (message && !root.querySelector('[data-permanently-blocked]')) message.textContent = ready ? 'Confirmed verification recorded for reviewer submission.' : 'Approval requires confirmed verification from a trusted source, a method, and a short note.';
+        };
+        verificationControls.forEach((el) => el.addEventListener('input', refreshApprovalAvailability));
+        verificationControls.forEach((el) => el.addEventListener('change', refreshApprovalAvailability));
+      }
+
+      // "Teach the agent": save a rule, then replay all past invoices with it
+      root.querySelectorAll('[data-teach]').forEach((button) => {
+        button.onclick = async () => {
+          const note = $('#note-' + run.id).value.trim();
+          const message = $('#tm-' + run.id);
+
+          if (note.length < 3) {
+            message.innerHTML = '<span style="color:var(--bad)">Add a short note first, for example how the account was confirmed.</span>';
+            return;
+          }
+
+          button.disabled = true;
+          try {
+            const result = await api('/api/runs/' + run.id + '/teach', post({
+              kind: button.dataset.teach,
+              note
+            }));
+
+            window._lastReplay = result.replay;
+
+            message.innerHTML = `
+              Rule saved: <b>${esc(result.rule.summary)}</b>.
+              Replaying all ${result.replay.total} past invoices with it:
+              ${result.replay.changed} decision${result.replay.changed === 1 ? '' : 's'} would change.
+              <button class="lnk" id="seerp">See the diff</button>
+              This invoice still needs your decision above.
+            `;
+
+            $('#seerp').onclick = () => {
+              closeModal();
+              tab('replay');
+              showReplay(result.replay, 'Result of the new rule');
+            };
+
+          } catch (e) {
+            message.innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`;
+            button.disabled = false;
+          }
+        };
+      });
+
+      // Recheck a stored closed-PO invoice after procurement changes the PO or authorizes a named replacement.
+      root.querySelectorAll('[data-recheck]').forEach((button) => {
+        button.onclick = async () => {
+          button.disabled = true;
+          try {
+            const replacementPo = $('#replacement-po-' + run.id).value.trim();
+            const note = $('#recheck-note-' + run.id).value;
+            const updated = await api('/api/runs/' + run.id + '/recheck', post({ replacement_po: replacementPo, note }));
+            root.innerHTML = resultHTML(updated, root.id !== 'result');
+            bindOverride(updated, root);
+            if (!$('#v-dash').hidden) loadDash();
+          } catch (e) {
+            alert(e.message);
+            button.disabled = false;
+          }
+        };
+      });
+
+      // Approve / Reject by a person
+      root.querySelectorAll('[data-ov]').forEach((button) => {
+        button.onclick = async () => {
+          button.disabled = true;
+          try {
+            const note = $('#note-' + run.id).value;
+            const verification = Object.fromEntries([...root.querySelectorAll('[data-verification]')].map((el) => [el.dataset.verification, el.value.trim()]));
+            const updated = await api('/api/runs/' + run.id + '/override', post({
+              status: button.dataset.ov,
+              note,
+              ...(Object.keys(verification).length ? { verification } : {})
+            }));
+
+            // Redraw the card with the person's decision
+            root.innerHTML = resultHTML(updated, root.id !== 'result');
+
+            bindOverride(updated, root);
+            if (!$('#v-dash').hidden) loadDash();
+
+          } catch (e) {
+            alert(e.message);
+            button.disabled = false;
+          }
+        };
+      });
+    }
+
+
+    /* ============================================================
+       J. HISTORY TAB (business numbers, counts, run list, PO bars)
+       ============================================================ */
+
+    async function loadBiz() {
+      const b = await api('/api/business');
+
+      // One number card
+      const card = (label, value, sub) => `
+        <div class="stat">
+          <div class="n" style="font-size:20px">${value}</div>
+          <div class="l">${label}</div>
+          <div class="s">${sub || ''}</div>
+        </div>
+      `;
+
+      if (!b.runs) {
+        $('#biz').innerHTML = '';
+        $('#biznote').textContent = '';
+        return;
+      }
+
+      const rejectedPct = Math.round((b.no_human_pct - b.auto_approved_pct) * 10) / 10;
+
+      $('#biz').innerHTML =
+        card('Decided with no human', b.no_human_pct + '%', `approved ${b.auto_approved_pct}% · rejected ${rejectedPct}%`) +
+        card('Sent to a person', b.escalation_pct + '%', `${b.settled_by_person} settled so far`) +
+        card('Processing time per invoice', (b.avg_compute_ms / 1000).toFixed(1) + ' s', 'compute only, without the demo pause') +
+        card('Value held for review or info', moneyByCurrency(b.held_value), 'payment waits for a human decision') +
+        card('Over-billing flagged', moneyByCurrency(b.overbilling_flagged), 'amount above the PO balance') +
+        card('Value rejected', moneyByCurrency(b.rejected_value), '') +
+        (b.avg_settle_minutes != null
+          ? card('Time to a human decision', b.avg_settle_minutes + ' min', 'average, upload to settle')
+          : '');
+
+      $('#biznote').textContent =
+        `Measured from the ${b.runs} invoice${b.runs === 1 ? '' : 's'} processed on this system. ` +
+        `These are counts and sums from the audit records, not projections; no time-saved or cost estimate is included.`;
+    }
+
+    async function loadDash() {
+      loadBiz().catch(() => { });
+
+      const [stats, runs] = await Promise.all([api('/api/stats'), api('/api/runs')]);
+      const byDecision = stats.by_decision || {};
+
+      // Count cards across the top
+      const card = (label, value, color) => `
+        <div class="stat">
+          <div class="n" style="${color ? `color:var(--${color})` : ''}">${value}</div>
+          <div class="l">${label}</div>
+        </div>
+      `;
+
+      $('#stats').innerHTML =
+        card('Processed', stats.total_runs) +
+        card('Approved', byDecision.approved?.n || 0, 'ok') +
+        card('Needs review', byDecision.needs_review?.n || 0, 'warn') +
+        card('On hold', byDecision.needs_info?.n || 0, 'info') +
+        card('Rejected', byDecision.rejected?.n || 0, 'bad') +
+        card('Approved value', money(byDecision.approved?.value || 0));
+
+      // List of past runs
+      if (runs.length) {
+        $('#hist').innerHTML = `
+          <table>
+            <thead>
+              <tr><th>Vendor</th><th>Invoice</th><th class="num">Total</th><th>Result</th></tr>
+            </thead>
+            <tbody>
+              ${runs.map((r) => `
+                <tr class="click" data-id="${r.id}">
+                  <td>${esc(r.vendor_name || 'Not available')}</td>
+                  <td>${esc(r.invoice_number || 'Not available')}${r.revision_of ? `<div class="mute" style="font-size:12px">Revision of ${esc(r.revision_of)}</div>` : ''}${r.superseded_by ? `<div class="mute" style="font-size:12px">Superseded by ${esc(r.superseded_by)}</div>` : ''}${r.duplicate_of ? `<div class="mute" style="font-size:12px">Non-actionable resend of ${esc(r.duplicate_of)}</div>` : ''}</td>
+                  <td class="num">${invoiceMoney(r.total, r.currency)}</td>
+                  <td>${chip(r.decision)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } else {
+        $('#hist').innerHTML = '<div class="empty">Nothing processed yet.</div>';
+      }
+
+      document.querySelectorAll('#hist .click').forEach((row) => {
+        row.onclick = () => openRun(row.dataset.id);
+      });
+
+      // How much of each PO has been billed
+      $('#pos').innerHTML = stats.purchase_orders.map((p) => {
+        const percent = Math.min(100, Math.round(p.billed / p.amount * 100));
+        return `
+          <div style="margin-bottom:14px">
+            <div class="row">
+              <b style="flex:1">${p.po}</b>
+              <span class="mute" style="font-size:13px">${money(p.billed)} of ${money(p.amount)}</span>
+            </div>
+            <div class="bar"><i style="width:${percent}%"></i></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Opens one past run in the pop-up window
+    async function openRun(id) {
+      const run = await api('/api/runs/' + id);
+      openModal(run.source_name || id, resultHTML(run, true));
+      bindOverride(run, $('#mb'));
+    }
+
+
+    /* ============================================================
+       K. REPLAY TAB
+       ============================================================ */
+
+    // Shows the table of "before -> now" decisions
+    function showReplay(result, title) {
+      const rows = result.rows.map((x) => `
+        <tr class="${x.changed ? 'chg' : ''}">
+          <td>
+            <b>${esc(x.vendor || x.source_name)}</b>
+            <div class="mute" style="font-size:12px">${esc(x.invoice_number || x.source_name || '')}</div>
+          </td>
+          <td>${chip(x.before)}</td>
+          <td>${x.changed ? '→ ' : ''}${chip(x.after)}</td>
+          <td style="font-size:13px">${esc(x.reason || '')}</td>
+        </tr>
+      `).join('');
+
+      const summary = `
+        <b>${result.changed} of ${result.total}</b>
+        past decision${result.total === 1 ? '' : 's'} would change
+        (tolerance ${result.settings.toleranceAutoPct}%, review band ${result.settings.reviewBandPct}%).
+        ${result.changed ? '' : ' Nothing changes.'}
+      `;
+
+      const table = result.total
+        ? `<table>
+             <thead><tr><th>Invoice</th><th>Before</th><th>Now</th><th>Why</th></tr></thead>
+             <tbody>${rows}</tbody>
+           </table>`
+        : '<div class="empty">No past invoices yet. Process some first.</div>';
+
+      $('#rp-out').innerHTML = `
+        <h3 style="margin-top:18px">${esc(title || 'Replay result')}</h3>
+        <p>${summary}</p>
+        ${table}
+      `;
+    }
+
+    // Fills the tolerance boxes and the list of learned rules
+    async function loadReplay() {
+      const config = await api('/api/config');
+
+      $('#rp-tol').value = config.rules.toleranceAutoPct;
+      $('#rp-band').value = config.rules.reviewBandPct;
+      $('#rp-apply').hidden = !canEdit();
+
+      if (config.learned.length) {
+        $('#rp-rules').innerHTML = `
+          <table>
+            <tbody>
+              ${config.learned.map((rule) => `
+                <tr>
+                  <td>
+                    <b>${esc(rule.summary)}</b>
+                    <div class="mute" style="font-size:12px">
+                      ${esc(new Date(rule.at).toLocaleString())} · note: ${esc(rule.note || '')}
+                    </div>
+                  </td>
+                  ${canEdit() ? `<td class="num"><button class="lnk bad" data-rm="${esc(rule.id)}">Remove</button></td>` : ''}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } else {
+        $('#rp-rules').innerHTML = '<div class="empty">Nothing yet. On a review item, add a note and use "Teach the agent".</div>';
+      }
+
+      document.querySelectorAll('[data-rm]').forEach((button) => {
+        button.onclick = async () => {
+          try {
+            await api('/api/rules/' + button.dataset.rm, { method: 'DELETE' });
+            loadReplay();
+          } catch (e) {
+            alert(e.message);
+          }
+        };
+      });
+    }
+
+    // Preview only: nothing is saved
+    $('#rp-run').onclick = async () => {
+      try {
+        const result = await api('/api/replay', post({
+          toleranceAutoPct: $('#rp-tol').value,
+          reviewBandPct: $('#rp-band').value
+        }));
+        showReplay(result, 'Preview: nothing is saved');
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+
+    // Saves the new tolerance settings for all future invoices
+    $('#rp-apply').onclick = async () => {
+      if (!confirm('Save these settings? All new invoices will use them.')) return;
+
+      try {
+        const result = await api('/api/settings', post({
+          toleranceAutoPct: $('#rp-tol').value,
+          reviewBandPct: $('#rp-band').value
+        }));
+
+        showReplay(result.replay, 'Settings saved. Replay of past invoices');
+        window._cfg = await api('/api/config');
+        $('#rules').textContent = rulesText(window._cfg.rules);
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+
+
+    /* ============================================================
+       L. POP-UP WINDOW AND DEMO LIST
+       ============================================================ */
+
+    let modalOpener = null;
+    function openModal(title, html) {
+      modalOpener = document.activeElement;
+      $('#mt').textContent = title;
+      $('#mb').innerHTML = html;
+      $('#modal').classList.add('on');
+      $('#mx').focus();
+    }
+
+    function closeModal() {
+      $('#modal').classList.remove('on');
+      if (modalOpener && typeof modalOpener.focus === 'function') modalOpener.focus();
+      modalOpener = null;
+    }
+    $('#mx').onclick = closeModal;
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && $('#modal').classList.contains('on')) closeModal(); });
+
+    $('#modal').onclick = (e) => {
+      if (e.target.id === 'modal') closeModal();   // click outside to close
+    };
+
+    // The list of the 12 demo invoices
+    function demoHTML() {
+      const cards = window._samples.map((s, i) => `
+        <div class="demo">
+          <div class="head">
+            <b>${i + 1}. ${esc(s.name)}</b>
+            ${s.headline ? '<span class="chip s-needs_info">Headline case</span>' : ''}
+            ${chip(s.expect)}
+          </div>
+          <dl>
+            <dt>Contains</dt><dd>${esc(s.contains)}</dd>
+            <dt>Tests</dt><dd>${esc(s.tests)}</dd>
+          </dl>
+          <div class="foot">
+            <span>${esc(s.after || '')}</span>
+            <button class="btn ghost sm" data-i="${i}" aria-label="Run sample ${esc(s.name)}">Run</button>
+          </div>
+        </div>
+      `).join('');
+
+      return `
+        <p class="mute" style="margin:0">Sample invoices to see how decisions are made.</p>
+        <button class="btn block" id="runall">Run all ${window._samples.length} in order</button>
+        ${cards}
+      `;
+    }
+
+    function batchSummaryHTML(title, results, total, complete, note = '') {
+      const correct = results.filter(({ run, sample }) => run.decision_status === sample.expect).length;
+      const cards = results.map(({ run, sample, step }, index) => {
+        const actual = run.decision_status;
+        const passed = actual === sample.expect;
+        const name = step ? step.title.replace(/^\d+ of \d+ · /, '') : sample.name;
+        const context = step?.caption || sample.tests || sample.contains || '';
+        const finding = run.decision?.reasons?.[0] || run.decision?.notes?.[0] || run.decision?.headline || '';
+        return `
+          <article class="case-card ${passed ? 'pass' : 'fail'}">
+            <div class="case-index">${step && !step.setup ? `Case ${index + 1}` : `Sample ${index + 1}`}</div>
+            <h4>${esc(name)}</h4>
+            <div class="case-outcome"><span>${passed ? 'Expected result' : 'Check result'}</span>${chip(actual)}${passed ? '<span class="oc oc-ok">PASS</span>' : '<span class="oc oc-reject">CHECK</span>'}</div>
+            <p>Expected: ${esc(LBL[sample.expect] || sample.expect)}${context ? ` · ${esc(context)}` : ''}</p>
+            ${finding ? `<p>${esc(finding)}</p>` : ''}
+          </article>
+        `;
+      }).join('');
+      const heading = complete ? `Finished ${results.length} of ${total} cases` : `Stopped after ${results.length} of ${total} cases`;
+      return `
+        <section class="batch-summary">
+          <div class="batch-summary-head"><h3>${esc(title)} results</h3><span class="chip ${correct === total && complete ? 's-approved' : 's-needs_review'}">${correct} of ${total} matched</span></div>
+          <p class="mute">${esc(heading)}.${note ? ` ${esc(note)}` : ''}</p>
+          <div class="case-grid">${cards || '<p class="mute">No cases finished.</p>'}</div>
+        </section>
+      `;
+    }
+
+    function tourSummaryHTML(results, total, complete, note = '') {
+      const passed = results.filter(({ run, sample }) => run.decision_status === sample.expect).length;
+      const cards = results.map(({ run, sample, step, sandbox }, index) => {
+        const isPassed = run.decision_status === sample.expect;
+        const caseTitle = tourCaseTitle(step);
+        const fields = run.extracted || {};
+        return `<button type="button" class="case-card ${isPassed ? 'pass' : 'fail'}${selectedTourCase === index ? ' selected' : ''}" data-tour-case="${index}" aria-pressed="${selectedTourCase === index}">
+          <span class="case-index">Tour · Case ${index + 1} of ${total}</span>
+          <h4>${esc(caseTitle)}</h4>
+          <div class="case-outcome">${chip(run.decision_status)} <span class="oc ${isPassed ? 'oc-ok' : 'oc-reject'}">${isPassed ? 'Test passed' : 'Test failed'}</span></div>
+          <p>${esc(fields.vendor_name || run.matched?.vendor_name || 'Vendor not available')} · ${esc(fields.invoice_number || 'Invoice number unavailable')}</p>
+        </button>`;
+      }).join('');
+      return `<section class="batch-summary tour-summary" aria-label="Completed tour cases">
+        <div class="batch-summary-head"><h3>4-case edge-case tour results</h3><span class="chip ${passed === total && complete ? 's-approved' : 's-needs_review'}">${passed} of ${total} tests passed</span></div>
+        <p class="mute">${complete ? `Finished ${results.length} of ${total} cases.` : `Stopped after ${results.length} of ${total} cases.`} ${esc(note)}</p>
+        <div class="case-grid">${cards || '<p class="mute">No cases finished.</p>'}</div>
+      </section>`;
+    }
+
+    function showStoredRunTrace(run, label = 'Run details · completed') {
+      drawSteps();
+      for (const event of run.trace || []) onEvent(event);
+      finishSteps(run);
+      $('#runname').textContent = label;
+      const checks = run.checks || [];
+      $('#run-checks-body').innerHTML = checks.map((c) => `<tr><td><span class="oc oc-${c.outcome}">${OC[c.outcome] || esc(c.outcome)}</span></td><td><b>${esc(c.label)}</b></td><td>${esc(c.detail)}</td></tr>`).join('');
+      $('#run-checks').hidden = false;
+      $('#run-details-summary').textContent = `${label} · ${checks.length} checks`;
+      $('#run-details').open = false;
+    }
+
+    function selectTourCase(index) {
+      const item = completedTourRuns[index];
+      if (!item) return;
+      selectedTourCase = index;
+      $('#tourcap').innerHTML = tourSummaryHTML(completedTourRuns, 4, true, 'Select a case to inspect its stored result.');
+      $('#tourcap').querySelectorAll('[data-tour-case]').forEach((button) => {
+        button.onclick = () => selectTourCase(Number(button.dataset.tourCase));
+      });
+      const title = tourCaseTitle(item.step);
+      const run = { ...item.run, _sandbox: item.sandbox, tour_case: { index: index + 1, total: 4, title, passed: item.run.decision_status === item.sample.expect } };
+      $('#filename').textContent = item.sample.file;
+      $('#result').innerHTML = resultHTML(run);
+      bindOverride(run, $('#result'));
+      const originalDocument = $('#result details.ev');
+      if (originalDocument) originalDocument.open = true;
+      showStoredRunTrace(run, `Tour · Case ${index + 1} of 4 · ${title}`);
+    }
+
+    function tourCaseTitle(step) {
+      return step.title.replace(/^\d+ of \d+ · /, '').replace(/"([^"]+)"/g, '‘$1’');
+    }
+
+    $('#demos').onclick = () => {
+      if (busy || batchBusy) return;
+      if (!Array.isArray(window._samples)) {
+        $('#uerr').innerHTML = '<div class="err">The demo invoices are still loading. Reload the page and try again.</div>';
+        return;
+      }
+      openModal('Demo invoices', demoHTML());
+
+      // "Run" on a single demo
+      $('#mb').querySelectorAll('[data-i]').forEach((button) => {
+        button.onclick = () => {
+          closeModal();
+          runSample(window._samples[button.dataset.i]);
+        };
+      });
+
+      // "Run all" goes through the demos one after another
+      $('#runall').onclick = async () => {
+        closeModal();
+        if (busy || batchBusy) return;
+        batchBusy = true; setBusy(true); $('#tourcap').innerHTML = '';
+        const results = [];
+        let complete = true;
+        try {
+          for (const sample of window._samples) {
+            const run = await runSample(sample, { allowBatch: true, retryRateLimit: true });
+            if (!run) { complete = false; break; }
+            results.push({ run, sample });
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+          }
+        } finally {
+          batchBusy = false; setBusy(busy);
+        }
+        $('#tourcap').innerHTML = batchSummaryHTML('Demo invoices', results, window._samples.length, complete,
+          complete ? 'Each card compares the actual decision with the sample manifest.' : 'See the message above for why the sequence stopped.');
+      };
+    };
+
+    // Clears all runs
+    $('#reset').onclick = async () => {
+      if (busy || !confirm('Clear all runs?')) return;
+
+      await api('/api/reset', { method: 'POST' });
+      $('#result').innerHTML = '';
+      drawSteps();
+      $('#runname').textContent = '';
+      if (!$('#v-dash').hidden) loadDash();
+    };
+
+
+    /* ============================================================
+       M. REFERENCE TAB (vendors, purchase orders, change log)
+       ============================================================ */
+
+    // Runs a change, then redraws the Reference tab
+    async function mutate(change) {
+      try {
+        await change();
+        renderRef(await api('/api/config'));
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    // Shows or hides the editing buttons depending on the lock
+    function applyLock() {
+      const locked = !!window._locked;
+
+      $('#unlock').hidden = !locked;
+      $('#unlock').textContent = window._key ? 'Lock editing' : 'Unlock editing';
+      $('#reset').hidden = !canEdit();
+    }
+
+    // Draws vendors, POs and the change log
+    function renderRef(config) {
+      window._cfg = config;
+      window._locked = config.locked;
+      applyLock();
+
+      $('#data-source').textContent = `${config.data_source === 'configured' ? 'Configured data' : 'Demo data'} · ${config.vendors.length} registered vendors · ${config.purchase_orders.length} purchase orders`;
+      $('#ref-vendor-heading').textContent = `Registered vendors (${config.vendors.length})`;
+      $('#ref-po-heading').textContent = `Purchase orders (${config.purchase_orders.length})`;
+
+      // ---- Vendors table ----
+      $('#ref-vendors').innerHTML = `
+        <table>
+          <thead>
+            <tr><th>Vendor</th><th>Bank digits</th></tr>
+          </thead>
+          <tbody>
+            ${config.vendors.map((v) => `
+              <tr>
+                <td>
+                  <b>${esc(v.name)}</b>
+                  <div class="mute" style="font-size:12px">${esc(v.id)}</div>
+                </td>
+                <td style="white-space:nowrap">${v.bank_last4 ? '•••• ' + esc(v.bank_last4) : 'Not available'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+
+      // ---- Purchase orders table ----
+      const ownerById = new Map(config.vendors.map((v) => [v.id, v]));
+      $('#ref-pos').innerHTML = `
+        <div class="reference-table-scroll"><table class="reference-wide-table">
+          <thead>
+            <tr><th>PO number</th><th>Owning vendor</th><th>Status</th><th class="num">Authorized amount</th><th class="num">Remaining balance</th></tr>
+          </thead>
+          <tbody>
+            ${config.purchase_orders.map((p) => `
+              <tr>
+                <td style="white-space:nowrap">
+                  <b>${esc(p.po)}</b>
+                </td>
+                <td><b>${esc(p.vendor_name || ownerById.get(p.vendor_id)?.name || 'Vendor not found')}</b><div class="mute" style="font-size:12px">${esc(p.vendor_id)}</div>${p.description ? `<div class="mute" style="font-size:12px">${esc(p.description)}</div>` : ''}</td>
+                <td><span class="reference-status ${p.status === 'open' ? 'open' : 'closed'}">${p.status === 'open' ? 'Open' : 'Closed'}</span></td>
+                <td class="num" style="white-space:nowrap">${moneyWithCurrency(p.amount, p.currency)}</td>
+                <td class="num" style="white-space:nowrap">${moneyWithCurrency(p.remaining, p.currency)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table></div>
+      `;
+
+      // ---- Change log ----
+      if ((config.changes || []).length) {
+        $('#ref-log').innerHTML = `
+          <table>
+            <tbody>
+              ${config.changes.map((c) => `
+                <tr>
+                  <td style="white-space:nowrap;width:1%" class="mute">${esc(new Date(c.at).toLocaleString())}</td>
+                  <td>${esc(c.detail)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } else {
+        $('#ref-log').innerHTML = '<div class="empty">No changes yet.</div>';
+      }
+
+      // ---- Buttons inside the tables ----
+
+      // Click the status badge: flip approved / not approved
+      document.querySelectorAll('[data-tog]').forEach((button) => {
+        button.onclick = () => {
+          const vendor = config.vendors.find((x) => x.id === button.dataset.tog);
+          mutate(() => api('/api/vendors', post({ ...vendor, approved: !vendor.approved })));
+        };
+      });
+
+      // Deactivate / Reactivate a vendor
+      document.querySelectorAll('[data-actv]').forEach((button) => {
+        button.onclick = () => {
+          const vendor = config.vendors.find((x) => x.id === button.dataset.actv);
+          const reactivating = (vendor.active === false);
+
+          if (reactivating || confirm('Deactivate this vendor? Old invoices keep their history; new invoices from it will be rejected.')) {
+            mutate(() => api('/api/vendors', post({ ...vendor, active: vendor.active === false })));
+          }
+        };
+      });
+
+      // Delete a purchase order
+      document.querySelectorAll('[data-delp]').forEach((button) => {
+        button.onclick = () => {
+          if (confirm('Delete this purchase order?')) {
+            mutate(() => api('/api/purchase-orders/' + encodeURIComponent(button.dataset.delp), { method: 'DELETE' }));
+          }
+        };
+      });
+    }
+
+    // ---- Unlock / lock editing (admin key) ----
+    $('#unlock').onclick = async () => {
+      // Already unlocked: lock again
+      if (window._key) {
+        window._key = '';
+        try { sessionStorage.removeItem('adminKey'); } catch { }
+        renderRef(await api('/api/config'));
+        return;
+      }
+
+      const key = prompt('Admin key');
+      if (!key) return;
+
+      try {
+        const response = await fetch(apiUrl('/api/admin-check'), { headers: { 'x-admin-key': key } });
+        if (!response.ok) throw new Error('Wrong admin key.');
+
+        window._key = key;
+        try { sessionStorage.setItem('adminKey', key); } catch { }
+        renderRef(await api('/api/config'));
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+
+
+    /* ============================================================
+       N. EDGE-CASE TOUR (runs the 4 headline cases in a throwaway copy of the data)
+       ============================================================ */
+
+    $('#tour').onclick = async () => {
+      if (busy || batchBusy) return;
+      if (!Array.isArray(window._tour) || !Array.isArray(window._samples)) {
+        $('#uerr').innerHTML = '<div class="err">The demo cases are still loading. Reload the page and try again.</div>';
+        return;
+      }
+      processEpoch += 1;
+      if (cancelActiveStream) cancelActiveStream();
+      completedTourRuns = [];
+      selectedTourCase = -1;
+      const tourEpoch = processEpoch;
+      batchBusy = true; setBusy(true); $('#uerr').innerHTML = '';
+      $('#tourcap').innerHTML = '';
+      $('#result').innerHTML = '';
+      $('#run-checks').hidden = true;
+      $('#run-checks-body').innerHTML = '';
+      drawSteps();
+      $('#runname').textContent = '';
+      $('#run-details').open = true;
+      $('#run-details-summary').textContent = 'Run details · preparing tour';
+      tab('run');
+
+      // A random id so the tour uses its own temporary copy of the data
+      const randomHex = [...crypto.getRandomValues(new Uint8Array(4))]
+        .map((b) => b.toString(16).padStart(2, '0')).join('');
+      const sandbox = 'tour_' + randomHex;
+      window._sb = sandbox;
+
+      const results = [];
+      const cases = window._tour.filter((step) => !step.setup);
+      let complete = true;
+
+      try {
+        for (const step of window._tour) {
+          if (tourEpoch !== processEpoch) return;
+          const sample = window._samples.find((x) => x.file === step.file);
+          if (!sample) throw new Error(`Tour sample not found: ${step.file}`);
+          const currentTitle = step.setup ? 'Preparing the tour data' : step.title.replace(/^\d+ of \d+ · /, '');
+          $('#tourcap').innerHTML = `
+            <div class="tourcap">
+              <span class="case-index">${step.setup ? 'Setup case, not counted' : `Current edge case ${results.length + 1} of ${cases.length}`}</span>
+              <b>${esc(currentTitle)}</b>
+              <p>${esc(step.caption)}</p>
+              <p class="mute">Running ${esc(sample.name)} through the live checks.</p>
+            </div>
+          `;
+
+          const run = await runJob(
+            () => api('/api/process', post({ sample: step.file, sandbox })),
+            sample.name,
+            { allowBatch: true, retryRateLimit: true }
+          );
+          if (tourEpoch !== processEpoch) return;
+          if (!run) { complete = false; break; }
+
+          if (!step.setup) results.push({ step, run, sample, sandbox });
+
+          $('#tourcap').innerHTML = `
+            <div class="tourcap">
+              <span class="case-index">${step.setup ? 'Setup complete' : `Completed edge case ${results.length} of ${cases.length}`}</span>
+              <div class="row"><b>${esc(currentTitle)}</b>${chip(run.decision_status)}</div>
+              <p>${esc(step.caption)}</p>
+              <p>Expected: ${esc(LBL[sample.expect] || sample.expect)}. Actual: ${esc(LBL[run.decision_status] || run.decision_status)}.</p>
+            </div>
+          `;
+
+          // Pause so the viewer can read the result before the next case
+          await new Promise((resolve) => setTimeout(resolve, step.setup ? 1200 : 6000));
+          if (tourEpoch !== processEpoch) return;
+        }
+      } catch (e) {
+        if (tourEpoch !== processEpoch) return;
+        complete = false;
+        $('#uerr').innerHTML = `<div class="err">${esc(e.message)}</div>`;
+      } finally {
+        if (tourEpoch === processEpoch) {
+          window._sb = null;
+          batchBusy = false; setBusy(busy);
+        }
+      }
+      if (tourEpoch !== processEpoch) return;
+      completedTourRuns = results;
+      $('#tourcap').innerHTML = tourSummaryHTML(results, cases.length, complete,
+        complete ? 'The tour used a throwaway copy of the data, so saved history and PO balances are untouched.' : 'The run stopped early. Finished cases remain selectable.');
+      $('#tourcap').querySelectorAll('[data-tour-case]').forEach((button) => {
+        button.onclick = () => selectTourCase(Number(button.dataset.tourCase));
+      });
+      if (results.length) selectTourCase(results.length - 1);
+    };
+
+
+    /* ============================================================
+       O. START-UP (runs once when the page opens)
+       ============================================================ */
+
+    (async () => {
+      drawSteps();
+
+      try {
+        await waitForServer();
+        const config = await api('/api/config');
+
+        window._samples = config.samples;
+        window._tour = config.tour;
+        window._cfg = config;
+        window._engine = config.engine;
+        await refreshRevisionOptions();
+
+        // AI status badge in the header
+        $('#engine').textContent = (config.engine === 'ai') ? 'AI reader' : 'Offline reader';
+        $('#engine').classList.toggle('off', config.engine !== 'ai');
+
+        $('#rules').textContent = rulesText(config.rules);
+        renderRef(config);
+
+      } catch (e) {
+        $('#uerr').innerHTML = `<div class="err">${esc(e.message)}</div>`;
+      }
+    })();
+
+    async function waitForServer() {
+      const banner = $('#wake');
+      banner.textContent = 'Waking up the server. Free hosting sleeps when idle, so this can take up to a minute.';
+      banner.hidden = false; setBusy(true);
+      for (let attempt = 0; attempt < 30; attempt++) {
+        try {
+          const response = await fetch(apiUrl('/api/health'), { cache: 'no-store', signal: AbortSignal.timeout(2500) });
+          if (response.ok) { banner.hidden = true; setBusy(false); return; }
+        } catch { /* Render may still be starting */ }
+        if (attempt < 29) await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+      banner.textContent = 'The server is not responding. Reload in a minute.';
+    }
+  </script>
+</body>
+
+</html>

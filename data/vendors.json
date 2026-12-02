@@ -1,0 +1,8 @@
+[
+  { "id": "V001", "name": "Northwind Industrial Supply Inc.", "aliases": ["Northwind Supply"], "approved": true,  "bank_last4": "4821", "payment_terms": "Net 30" },
+  { "id": "V002", "name": "Bluepeak Cloud Services LLC",      "aliases": ["Bluepeak Cloud"],  "approved": true,  "bank_last4": "7710", "payment_terms": "Net 30" },
+  { "id": "V003", "name": "Meridian Office Furnishings",      "aliases": [],                  "approved": true,  "bank_last4": "3302", "payment_terms": "Net 45" },
+  { "id": "V004", "name": "Apex Logistics Partners",          "aliases": ["Apex Logistics"],  "approved": true,  "bank_last4": "9156", "payment_terms": "Net 30" },
+  { "id": "V005", "name": "Greyline Consulting Group",        "aliases": [],                  "approved": false, "bank_last4": null,   "payment_terms": null },
+  { "id": "V006", "name": "Rheinwerk Maschinenbau GmbH", "aliases": ["Rheinwerk"], "approved": true, "bank_last4": "3318", "payment_terms": "Net 30", "since": 2 }
+]

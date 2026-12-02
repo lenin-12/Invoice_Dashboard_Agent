@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: invoicedesk-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
+      - key: ADMIN_KEY
+        sync: false            # long random phrase; share it with reviewers who need to settle or reset
+      - key: CORS_ORIGIN
+        sync: false            # the Vercel URL, e.g. https://invoicedesk.vercel.app (comma-separate more)
+      - key: TRUST_PROXY
+        value: "1"
+      - key: RATE_LIMIT_PER_MIN
+        value: "10"
+      - key: GLOBAL_RUNS_PER_HOUR
+        value: "120"
+      - key: PACE_MS
+        value: "300"

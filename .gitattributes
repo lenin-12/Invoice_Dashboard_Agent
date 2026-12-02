@@ -1,0 +1,4 @@
+*.csv text eol=crlf
+*.pdf binary
+*.png binary
+*.xlsx binary

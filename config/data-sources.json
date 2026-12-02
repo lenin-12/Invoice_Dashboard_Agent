@@ -1,0 +1,4 @@
+{
+  "vendors": "../vendors.csv",
+  "purchase_orders": "../purchase_orders.csv"
+}

@@ -1,0 +1,9 @@
+[
+  { "po": "PO-4501", "vendor_id": "V001", "amount": 12420.00,  "currency": "USD", "status": "open", "description": "Industrial fasteners, torque wrench set and safety gloves" },
+  { "po": "PO-4502", "vendor_id": "V002", "amount": 100000.00, "currency": "USD", "status": "open", "description": "Annual cloud hosting, billed in four quarterly instalments" },
+  { "po": "PO-4503", "vendor_id": "V003", "amount": 8950.00,   "currency": "USD", "status": "open", "description": "Ergonomic standing desks, ten units" },
+  { "po": "PO-4504", "vendor_id": "V004", "amount": 15300.00,  "currency": "USD", "status": "open", "description": "Freight and warehousing services for the fourth quarter" },
+  { "po": "PO-4505", "vendor_id": "V001", "amount": 6200.00,   "currency": "USD", "status": "open", "description": "Safety equipment October order: hard hats, safety vests, steel-toe boots" },
+  { "po": "PO-4510", "vendor_id": "V006", "amount": 12345.6, "currency": "EUR", "status": "open", "description": "Precision spindle units, six pieces", "since": 2 },
+  { "po": "PO-4511", "vendor_id": "V006", "amount": 5000, "currency": "EUR", "status": "open", "description": "Annual calibration service contract", "since": 2 }
+]

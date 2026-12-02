@@ -1,0 +1,51 @@
+id,name,approved,active,bank_last4,aliases,payment_terms
+V001,Northwind Industrial Supply Inc.,true,true,4821,Northwind Industrial Supply,Net 30
+V002,Bluepeak Cloud Services LLC,true,true,7710,Bluepeak Cloud Services,Net 30
+V003,Meridian Office Interiors,true,true,3284,Meridian Office Interiors,Net 45
+V004,Apex Freight Partners,true,true,6592,Apex Freight Partners,Net 60
+V005,Greyline Procurement Services,true,true,8430,Greyline Procurement Services,Net 30
+V006,Rheinwerk Precision Tools,true,true,5719,Rheinwerk Precision Tools,Net 30
+V007,Cedarline Office Supplies Ltd.,true,true,3168,Cedarline Office Supplies,Net 45
+V008,Amberfield Packaging,true,true,1889,Amberfield Packaging,Net 60
+V009,Birchgate Electrical,true,true,2016,Birchgate Electrical,Net 30
+V010,Copperleaf Printworks,true,true,2143,Copperleaf Printworks,Net 30
+V011,Driftwood Laboratory Supply,true,true,2270,Driftwood Laboratory Supply,Net 45
+V012,Elmbridge Water Systems,true,true,2397,Elmbridge Water Systems,Net 60
+V013,Foxhaven Robotics,true,true,2524,Foxhaven Robotics,Net 30
+V014,Granitewell Safety Equipment,true,true,2651,Granitewell Safety Equipment,Net 30
+V015,Harborfern Logistics,true,true,2778,Harborfern Logistics,Net 45
+V016,Ironbloom Fabrication,true,true,2905,Ironbloom Fabrication,Net 60
+V017,Juniper Vale Analytics,true,true,3032,Juniper Vale Analytics,Net 30
+V018,Kestrel Bay Networks,true,true,3159,Kestrel Bay Networks,Net 30
+V019,Lindenforge Metals,true,true,3286,Lindenforge Metals,Net 45
+V020,Maplecroft Furnishings,true,true,3413,Maplecroft Furnishings,Net 60
+V021,Nettlewick Textiles,true,true,3540,Nettlewick Textiles,Net 30
+V022,Oakspire Instruments,true,true,3667,Oakspire Instruments,Net 30
+V023,Pinecrest Filter Works,true,true,3794,Pinecrest Filter Works,Net 45
+V024,Quartzfield Optics,true,true,3921,Quartzfield Optics,Net 60
+V025,Redwillow Cartons,true,true,4048,Redwillow Cartons,Net 30
+V026,Stonehaven Bearings,true,true,4175,Stonehaven Bearings,Net 30
+V027,Thistlebrook Pumps,true,true,4302,Thistlebrook Pumps,Net 45
+V028,Umberwick Cables,true,true,4429,Umberwick Cables,Net 60
+V029,Valecrest Facilities,true,true,4556,Valecrest Facilities,Net 30
+V030,Westmere Conveyors,true,true,4683,Westmere Conveyors,Net 30
+V031,Yarrowgate Lighting,true,true,4810,Yarrowgate Lighting,Net 45
+V032,Alderbrook Labels,true,true,4937,Alderbrook Labels,Net 60
+V033,Brackenhill Calibration,true,true,5064,Brackenhill Calibration,Net 30
+V034,Cloudmere Hosting,true,true,5191,Cloudmere Hosting,Net 30
+V035,Dovetail Archive Systems,true,true,5318,Dovetail Archive Systems,Net 45
+V036,Embervale Fasteners,true,true,5445,Embervale Fasteners,Net 60
+V037,Frostglen Controls,true,true,5572,Frostglen Controls,Net 30
+V038,Glenhaven Cooling,true,true,5699,Glenhaven Cooling,Net 30
+V039,Heatherstone Glass,true,true,5826,Heatherstone Glass,Net 45
+V040,Indigoforge Castings,true,true,5953,Indigoforge Castings,Net 60
+V041,Jadebrook Sensors,true,true,6080,Jadebrook Sensors,Net 30
+V042,Kingsfern Components,true,true,6207,Kingsfern Components,Net 30
+V043,Larkspur Fleet Care,true,true,6334,Larkspur Fleet Care,Net 45
+V044,Meadowgate Storage,true,true,6461,Meadowgate Storage,Net 60
+V045,Norvale Hygiene,true,true,6588,Norvale Hygiene,Net 30
+V046,Orchardfen Maintenance,true,true,6715,Orchardfen Maintenance,Net 30
+V047,Pebblewick Electronics,true,true,6842,Pebblewick Electronics,Net 45
+V048,Ravenmere Translation,true,true,6969,Ravenmere Translation,Net 60
+V049,Silverfern Metering,true,true,7096,Silverfern Metering,Net 30
+V050,Timbervale Pallets,true,true,7223,Timbervale Pallets,Net 30

@@ -1,0 +1,6 @@
+{
+  "vendors": "./private/vendors.xlsx",
+  "vendor_sheet": "Vendors",
+  "purchase_orders": "./private/purchase-orders.csv",
+  "purchase_orders_sheet": "Purchase Orders"
+}
