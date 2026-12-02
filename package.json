@@ -9,12 +9,13 @@
     "eval": "node scripts/eval.js",
     "import-data": "node scripts/import-data.js",
     "samples": "python3 scripts/generate_samples.py",
-    "test": "node test/rules.test.js && node test/features.test.js && node test/pipeline.test.js && node test/net.test.js && node test/import.test.js && node test/currency-regression.test.js && node test/correction-sequence.test.js && node test/closed-po-review.test.js && node test/bank-change-settlement.test.js && node test/configured-reference-upload.test.js && node test/settlement-po-ownership-api.test.js && node test/document-grounding.test.js && node test/reference-view.test.js && node test/configured-vendors.test.js",
+    "test": "node test/run-suite.js",
     "smoke": "node scripts/smoke.js"
   },
   "dependencies": {
     "@langchain/core": "^1.5.1",
     "@langchain/openai": "^1.8.5",
+    "@libsql/client": "^0.15.15",
     "@napi-rs/canvas": "^0.1.80",
     "better-sqlite3": "^13.2.0",
     "dotenv": "^18.0.10",

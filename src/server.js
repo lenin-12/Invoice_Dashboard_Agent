@@ -10,6 +10,7 @@ const { replay } = require('./replay');
 const { evidence } = require('./evidence');
 const { applyCors, clientIp, createRateLimiter } = require('./net');
 const { loadConfig, validateTables } = require('./master-data');
+const { effectiveStatus, canRevise } = require('./resubmission-policy');
 
 const ROOT = path.join(__dirname, '..');
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -29,14 +30,20 @@ try {
 } catch (e) { console.error(`Configured master data was not applied; keeping the previous dataset: ${e.message}`); }
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'samples', 'manifest.json'), 'utf8'));
 const tour = JSON.parse(fs.readFileSync(path.join(ROOT, 'samples', 'tour.json'), 'utf8'));
-// The edge-case tour runs in a throwaway in-memory copy of the master data, so it never touches real history or PO balances.
+// Built-in samples and the edge-case tour use throwaway stores, never live history or PO balances.
 const sandboxes = new Map();
 function newSandbox(id) {
   // A tour always uses the bundled demo reference set, never configured client master data.
   const sb = openStore(':memory:');
-  sandboxes.set(id, sb); if (sandboxes.size > 20) sandboxes.delete(sandboxes.keys().next().value); return sb;
+  sandboxes.set(id, sb);
+  if (sandboxes.size > 20) {
+    const oldest = sandboxes.keys().next().value;
+    sandboxes.get(oldest)?.close();
+    sandboxes.delete(oldest);
+  }
+  return sb;
 }
-const SB_ID = /^tour_[a-f0-9]{8}$/;
+const SB_ID = /^(?:tour|demo)_[a-f0-9]{8}$/;
 let model = null, modelError = null;
 if (process.env.OPENAI_API_KEY && process.env.EXTRACTOR !== 'offline') {
   try { model = extractLib.createModel(); } catch (e) { modelError = sanitizeUserError(e, 'AI model initialization failed.'); }
@@ -123,7 +130,7 @@ async function handle(req, res) {
       const vendorNames = new Map(store.vendors.map((vendor) => [vendor.id, vendor.name]));
       return json(res, 200, {
         engine: engine(), rules: store.settings(), locked: !!ADMIN_KEY, changes: store.changes(15), learned: store.rules(), tour, data_source: store.dataSource(),
-        samples: manifest.map((s) => ({ file: s.file, name: s.name, contains: s.contains, tests: s.tests, after: s.after, expect: s.expect, headline: !!s.headline })),
+        samples: manifest.map((s) => ({ file: s.file, name: s.name, contains: s.contains, tests: s.tests, after: s.after, setup: s.setup || [], expect: s.expect, headline: !!s.headline })),
         vendors: store.vendors.map((v) => ({ id: v.id, name: v.name, aliases: v.aliases || [], approved: v.approved, active: v.active !== false, bank_last4: v.bank_last4, payment_terms: v.payment_terms })),
         purchase_orders: store.purchaseOrders.map((po) => ({ po: po.po, vendor_id: po.vendor_id, vendor_name: vendorNames.get(po.vendor_id) || null, amount: po.amount, currency: po.currency, status: po.status, remaining: po.amount - (consumed[po.po] || 0), description: po.description })),
       });
@@ -135,7 +142,7 @@ async function handle(req, res) {
         res.on('finish', () => req.destroy());
         return json(res, 413, { error: 'File is too large (15 MB max).' });
       }
-      const ct = req.headers['content-type'] || ''; let file, sbBody;
+      const ct = req.headers['content-type'] || ''; let file, sbBody, demoSandbox = null;
       if (ct.includes('application/json')) {
         const b = parseJson(await readBody(req, 32 * 1024)); sbBody = b; const s = manifest.find((x) => x.file === b.sample);
         if (!s) return json(res, 400, { error: 'Unknown sample.' });
@@ -148,11 +155,18 @@ async function handle(req, res) {
       }
       if (file.revision_of) {
         const original = store.get(file.revision_of);
-        if (!original || original.decision_status !== 'needs_info') return json(res, 400, { error: 'A corrected submission must reference an existing case that is waiting for information.' });
+        if (!canRevise(original) || ['approved'].includes(effectiveStatus(original))) {
+          return json(res, 400, { error: 'A correction must reference an active, non-approved invoice case. Superseded or approved cases cannot be revised.' });
+        }
       }
       let st = store;
-      if (ct.includes('application/json')) { const sb = parseJson(Buffer.from(JSON.stringify(sbBody || {}))).sandbox; if (sb) { if (!SB_ID.test(sb)) return json(res, 400, { error: 'Bad sandbox id.' }); st = sandboxes.get(sb) || newSandbox(sb); } }
-      return json(res, 202, { job: startJob(file, st) });
+      if (ct.includes('application/json')) {
+        const requested = parseJson(Buffer.from(JSON.stringify(sbBody || {}))).sandbox;
+        demoSandbox = requested || ('demo_' + crypto.randomBytes(4).toString('hex'));
+        if (!SB_ID.test(demoSandbox)) return json(res, 400, { error: 'Bad demo sandbox id.' });
+        st = sandboxes.get(demoSandbox) || newSandbox(demoSandbox);
+      }
+      return json(res, 202, { job: startJob(file, st), ...(demoSandbox ? { sandbox: demoSandbox } : {}) });
     }
     if (m === 'GET' && p === '/api/admin-check') return isAdmin(req) ? json(res, 200, { ok: true }) : json(res, 401, { error: 'Wrong admin key.' });
     let g;
@@ -169,7 +183,9 @@ async function handle(req, res) {
       const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch { /* closed */ } }, 15000);
       req.on('close', () => { clearInterval(ping); job.subs.delete(res); }); return;
     }
-    const sbq = url.searchParams.get('sandbox'), st = sbq && SB_ID.test(sbq) && sandboxes.get(sbq) ? sandboxes.get(sbq) : store;
+    const hasSandbox = url.searchParams.has('sandbox'), sbq = url.searchParams.get('sandbox');
+    if (hasSandbox && (!SB_ID.test(sbq || '') || !sandboxes.has(sbq))) return json(res, 404, { error: 'Demo run storage is no longer available.' });
+    const st = hasSandbox ? sandboxes.get(sbq) : store;
     if (m === 'GET' && p === '/api/runs') return json(res, 200, store.list(200));
     if (m === 'GET' && p === '/api/business') return json(res, 200, store.business());
     if (m === 'POST' && p === '/api/replay') { const b = parseJson(await readBody(req, 4 * 1024)); const o = {}; for (const k of ['toleranceAutoPct', 'reviewBandPct']) if (b[k] != null && b[k] !== '' && Number.isFinite(Number(b[k]))) o[k] = Number(b[k]); return json(res, 200, replay(store, o)); }

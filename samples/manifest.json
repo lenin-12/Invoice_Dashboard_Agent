@@ -62,6 +62,7 @@
     "contains": "Bluepeak Cloud Services · $85,000 · PO-4502",
     "tests": "An invoice larger than what is left on the PO goes to a person.",
     "after": "Run #2 first",
+    "setup": ["02_bluepeak_instalment1.pdf"],
     "headline": true
   },
   {
@@ -106,6 +107,7 @@
     "contains": "Northwind again · same invoice as #1, number written as 88213",
     "tests": "A re-sent invoice is caught even when the number is formatted differently.",
     "after": "Run #1 first",
+    "setup": ["01_northwind_clean.pdf"],
     "headline": true
   },
   {

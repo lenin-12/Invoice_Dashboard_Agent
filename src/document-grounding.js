@@ -45,6 +45,20 @@ function hasCurrency(line, code) {
   return !!re && re.test(line);
 }
 
+function normalizeCurrency(value) {
+  const valueText = String(value || '').trim().toUpperCase().replace(/[.]/g, '').replace(/\s+/g, ' ');
+  if (/^(?:USD|US DOLLARS?|U S DOLLARS?|US\$)$/.test(valueText)) return 'USD';
+  if (/^(?:CAD|CANADIAN DOLLARS?)$/.test(valueText)) return 'CAD';
+  if (/^(?:AUD|AUSTRALIAN DOLLARS?)$/.test(valueText)) return 'AUD';
+  if (/^(?:NZD|NEW ZEALAND DOLLARS?)$/.test(valueText)) return 'NZD';
+  if (/^(?:EUR|EUROS?)$/.test(valueText)) return 'EUR';
+  if (/^(?:GBP|BRITISH POUNDS?|POUNDS?)$/.test(valueText)) return 'GBP';
+  if (/^(?:INR|INDIAN RUPEES?)$/.test(valueText)) return 'INR';
+  if (/^(?:JPY|JAPANESE YEN|YEN)$/.test(valueText)) return 'JPY';
+  if (/^(?:CHF|SWISS FRANCS?)$/.test(valueText)) return 'CHF';
+  return /^[A-Z]{3}$/.test(valueText) ? valueText : null;
+}
+
 function detectCurrency(line) {
   const found = Object.entries(CURRENCY_TEXT).filter(([, re]) => re.test(line)).map(([code]) => code);
   return found.length === 1 ? found[0] : null;
@@ -62,20 +76,27 @@ function supportFor(x, text, vendors = []) {
   const vendorSupported = !!vendor && vendorText && vendorMentioned(vendor, lines);
   let totalLine = -1, currencyLine = -1, payableContext = false, currencyMismatch = false, totalMismatch = false, documentTotal = null;
   let currencyCode = null;
+  const extractedCurrency = normalizeCurrency(x.currency);
   if (x.total != null && Number.isFinite(Number(x.total)) && Number(x.total) > 0) {
+    let bestMatch = null;
     for (let i = 0; i < lines.length; i++) {
       if (!amountMatches(lines[i], x.total)) continue;
       const nearby = lines.slice(Math.max(0, i - 2), Math.min(lines.length, i + 3)).join(' ');
-      let currencyIndex = lines.findIndex((l, j) => Math.abs(i - j) <= 1 && x.currency && hasCurrency(l, x.currency));
+      if (!MONEY_CONTEXT.test(nearby)) continue;
+      let currencyIndex = lines.findIndex((l, j) => Math.abs(i - j) <= 1 && extractedCurrency && hasCurrency(l, extractedCurrency));
       if (currencyIndex < 0) currencyIndex = lines.findIndex((l, j) => Math.abs(i - j) <= 1 && detectCurrency(l));
-      if (MONEY_CONTEXT.test(nearby)) {
-        totalLine = i;
-        currencyLine = currencyIndex;
-        currencyCode = currencyIndex >= 0 ? detectCurrency(lines[currencyIndex]) || (x.currency ? String(x.currency).toUpperCase() : null) : null;
-        currencyMismatch = !!x.currency && currencyCode !== String(x.currency).toUpperCase();
-        payableContext = true;
-        break;
-      }
+      const payableDistance = lines.reduce((distance, line, j) => PAYABLE_TOTAL_CONTEXT.test(line) ? Math.min(distance, Math.abs(i - j)) : distance, Infinity);
+      // Prefer the amount printed on/next to the payable-total label over a subtotal or tax line
+      // with the same numeric value. This keeps currency evidence tied to the payable amount.
+      const score = (PAYABLE_TOTAL_CONTEXT.test(lines[i]) ? 10 : 0) + (payableDistance <= 1 ? 5 : 0) + (currencyIndex >= 0 ? 1 : 0);
+      if (!bestMatch || score > bestMatch.score) bestMatch = { i, currencyIndex, score };
+    }
+    if (bestMatch) {
+      totalLine = bestMatch.i;
+      currencyLine = bestMatch.currencyIndex;
+      currencyCode = currencyLine >= 0 ? detectCurrency(lines[currencyLine]) || extractedCurrency : null;
+      currencyMismatch = !!x.currency && !!currencyCode && currencyCode !== extractedCurrency;
+      payableContext = true;
     }
   }
   if (x.total != null && Number.isFinite(Number(x.total)) && Number(x.total) > 0 && totalLine < 0) {
@@ -87,11 +108,11 @@ function supportFor(x, text, vendors = []) {
       if (candidate == null) continue;
       documentTotal = candidate;
       totalMismatch = Math.abs(candidate - Number(x.total)) >= 0.005;
-      let currencyIndex = lines.findIndex((l, j) => Math.abs(i - j) <= 1 && x.currency && hasCurrency(l, x.currency));
+      let currencyIndex = lines.findIndex((l, j) => Math.abs(i - j) <= 1 && extractedCurrency && hasCurrency(l, extractedCurrency));
       if (currencyIndex < 0) currencyIndex = lines.findIndex((l, j) => Math.abs(i - j) <= 1 && detectCurrency(l));
       currencyLine = currencyIndex;
       currencyCode = currencyIndex >= 0 ? detectCurrency(lines[currencyIndex]) : null;
-      currencyMismatch = !!x.currency && !!currencyCode && currencyCode !== String(x.currency).toUpperCase();
+      currencyMismatch = !!x.currency && !!currencyCode && currencyCode !== extractedCurrency;
       totalLine = totalMismatch ? -1 : i;
       payableContext = !totalMismatch;
       break;
@@ -108,7 +129,7 @@ function supportFor(x, text, vendors = []) {
     vendor: vendorSupported,
     vendor_text: vendorText,
     total: totalLine >= 0 && payableContext,
-    currency: currencyLine >= 0 && !currencyMismatch && (x.currency ? hasCurrency(lines[currencyLine], x.currency) : !!currencyCode),
+    currency: currencyLine >= 0 && !currencyMismatch && (extractedCurrency ? hasCurrency(lines[currencyLine], extractedCurrency) : !!currencyCode),
     currency_mismatch: currencyMismatch,
     extracted_currency: x.currency || null,
     total_mismatch: totalMismatch,
@@ -130,6 +151,8 @@ function dateValueAppears(line, iso) {
 
 function groundExtraction(x, text, vendors = []) {
   const out = { ...x };
+  const normalizedCurrency = normalizeCurrency(out.currency);
+  if (normalizedCurrency) out.currency = normalizedCurrency;
   const priorSupport = x._document_support || null;
   const support = supportFor(out, text, vendors);
   if (priorSupport?.currency_mismatch && !support.currency_mismatch) {
@@ -155,4 +178,4 @@ function groundExtraction(x, text, vendors = []) {
   return out;
 }
 
-module.exports = { supportFor, groundExtraction };
+module.exports = { supportFor, groundExtraction, normalizeCurrency };

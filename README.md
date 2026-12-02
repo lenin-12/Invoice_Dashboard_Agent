@@ -6,6 +6,14 @@ InvoiceDesk is a small accounts-payable demo. It reads an invoice PDF or image w
 
 The bundled reference records are labeled **Demo data**. Configure the private vendor and purchase-order files below to run against company data. The Reference view is read-only; the source label and counts reflect the currently loaded dataset. The edge-case tour always uses isolated bundled demo fixtures and never reads or changes configured client history or PO balances.
 
+## Database
+
+By default, InvoiceDesk uses local SQLite at `data/invoicedesk.db`. Set both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to use Turso for the live app (for example, on Render Free). The token must grant read/write access because InvoiceDesk creates its schema and persists invoices, evidence, and reviewer actions. The two settings are all-or-nothing: a partial configuration or a failed connection stops startup and does not fall back to local SQLite. Keep the token in the deployment's environment settings; never commit it. `DB_FILE` is used only when Turso is not configured. Tests and the demo tour explicitly use isolated local stores.
+
+The schema is created and migrated on startup. If configured vendor and PO files are present, both are validated and synced as reference data. Repeating startup does not create invoice runs, clear invoice history, or reset approved PO consumption. Uploaded document bytes, extracted evidence, decisions, reviewer actions, and revision links are stored in the same database.
+
+The existing store interface is synchronous, so each Turso query pauses the calling server thread until its remote response arrives. This keeps transactions and current store callers intact, though concurrent request throughput is lower than it would be with a fully asynchronous store API.
+
 ## Run locally
 
 Requirements: Node.js 22.5 or newer.
@@ -73,6 +81,8 @@ The backend runs on Render and the static frontend runs on Vercel. There is no f
 | `PACE_MS` | Delay between live stages in milliseconds | `300` |
 | `ADMIN_KEY` | Header key required for administrative edits | unset, unlocked |
 | `DB_FILE` | SQLite database path | `data/invoicedesk.db` |
+| `TURSO_DATABASE_URL` | Turso database URL; set with `TURSO_AUTH_TOKEN` | unset, local SQLite |
+| `TURSO_AUTH_TOKEN` | Token for the Turso database | unset, local SQLite |
 | `CORS_ORIGIN` | Comma-separated browser origins allowed to call the API | unset |
 | `TRUST_PROXY` | Trust the last `X-Forwarded-For` entry when set to `1` | `0` |
 | `RATE_LIMIT_PER_MIN` | Process requests per client IP per rolling minute | `10` |

@@ -14,13 +14,14 @@
   --bg: #FFFFFF;          /* page background */
   --card: #FFFFFF;        /* cards and header */
   --grey: #F2F2F2;        /* neutral grey: inputs, message box, row hover */
-  --ink: #292725;         /* charcoal text */
-  --mute: #746F6B;        /* secondary text */
-  --line: #E7E2DE;        /* borders and dividers */
+  --ink: #172A2A;         /* deep ink */
+  --mute: #536765;        /* secondary text */
+  --line: #DDE7E4;        /* borders and dividers */
 
-  --brand: #54321F;       /* espresso */
-  --brand-soft: #F6F2EF;
-  --code: #F2F2F2;
+  --brand: #145E59;       /* deep teal */
+  --brand-soft: #EDF7F4;
+  --accent: #A6502C;      /* copper */
+  --code: #F2F7F5;
 
   --ok: #34734D;          /* approved / success */
   --okbg: #E8F3EB;
@@ -899,7 +900,7 @@
     .approve-block-reason { flex: 1 1 100%; color: #6B4E3D; font-size: 12px; line-height: 1.35; }
     @media (max-width: 620px) { .bank-verification { grid-template-columns: 1fr; } .bank-verification small { grid-column: 1; } }
     .evidence-card > h3 { margin: 0 0 12px; }
-    .evidence-card .two { margin: 0; align-items: start; }
+    .evidence-card .two { margin: 0; align-items: start; grid-template-columns: 1fr; }
     .evidence-card .box { min-height: 172px; box-shadow: none; background: #fff; }
     .evidence-card .box h4 { color: var(--ink); background: #F2F2F2; border-radius: 8px; padding: 7px 10px; margin: 0 0 9px; font-size: 16px; letter-spacing: 0; text-transform: none; }
     .kv { grid-template-columns: minmax(78px, .68fr) 1.32fr; }
@@ -938,6 +939,97 @@
       .decision-card, .evidence-card { padding: 16px; }
       .evidence-card .two { grid-template-columns: 1fr; }
       .summary-facts { gap: 8px; }
+    }
+
+    /* Interview-demo visual system: restrained teal controls and a document-like evidence panel. */
+    body, header, .card, .box, .msg { background: #fff; }
+    body { color: #172A2A; }
+    header { border-color: #DDE7E4; }
+    .logo, .logo b { color: #A6502C; }
+    nav button.on { color: #145E59; box-shadow: inset 0 -3px 0 #145E59; }
+    h3, .card h3, .tour-case-label, .next-action .label,
+    .po-audit summary, .decision-more summary, .ev summary { color: #145E59; }
+    .btn { min-height: 44px; background: #145E59; border: 1px solid #145E59; color: #fff; border-radius: 10px; transition: background-color 160ms, border-color 160ms, box-shadow 160ms, transform 160ms; }
+    .btn.ghost { background: #fff; color: #172A2A; border-color: #C7D5D1; }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: .55; }
+    .btn[aria-busy="true"] { display: inline-flex; align-items: center; gap: 8px; }
+    .btn[aria-busy="true"]::after { content: ""; width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: button-spin .7s linear infinite; }
+    @keyframes button-spin { to { transform: rotate(360deg); } }
+    .btn:focus-visible, nav button:focus-visible, .lnk:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, .case-card:focus-visible, #hist .click:focus-visible { outline: 3px solid #A6502C; outline-offset: 3px; }
+    .btn.reject-btn:focus-visible { outline-color: #A84C49; }
+    .drop:hover, .drop.over { border-color: #145E59; background: #EDF7F4; color: #145E59; }
+    .upload-toolbar, .run-details, .batch-summary { border-color: #DDE7E4; box-shadow: 0 2px 8px rgba(23, 42, 42, .04); }
+    .next-action { background: #EDF7F4; }
+    .bank-verification, .settlement-audit { background: #F6FAF8; }
+    .decision-card h2 { color: #172A2A; }
+    .decision-card.s-needs_info { border-top-color: #145E59; }
+    .decision-card.s-needs_review { border-top-color: #9A6200; }
+    .decision-card.s-approved { border-top-color: #34734D; }
+    .decision-card.s-rejected { border-top-color: #A84C49; }
+    .evidence-card { position: relative; overflow: hidden; background: #fff; }
+    .evidence-card::after { content: ""; position: absolute; top: 0; right: 0; width: 0; height: 0; border-top: 22px solid #EDF7F4; border-left: 22px solid transparent; filter: drop-shadow(-1px 1px 1px rgba(23, 42, 42, .14)); pointer-events: none; }
+    .evidence-card .box { border: 1px solid #DDE7E4; background: #fff; }
+    .evidence-card .box h4 { background: #EDF7F4; color: #172A2A; }
+    .evidence-card .kv { grid-template-columns: minmax(105px, .72fr) minmax(0, 1.28fr); gap: 7px 12px; }
+    .evidence-card .kv span:nth-child(even), .ev td:nth-child(2) { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .ev { width: 100%; }
+    .ev td, .ev th { vertical-align: top; }
+    .ev td:nth-child(2) { white-space: nowrap; }
+    .case-card { min-height: 150px; border-left-width: 1px; border-color: #DDE7E4; border-radius: 12px; background: #fff; transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease; }
+    .case-card.selected { border-color: #145E59; outline: 2px solid #145E59; outline-offset: 1px; background: #EDF7F4; }
+    .case-card .case-action { display: inline-block; margin-top: 11px; color: #145E59; font-size: 13px; font-weight: 700; }
+    .case-card.fail { border-left-color: #A84C49; }
+    .case-card .case-outcome .chip { font-size: 11.5px; }
+    #hist { overflow-x: auto; border-radius: 10px; }
+    #hist table { min-width: 760px; }
+    #hist tbody tr.click { cursor: pointer; transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease; }
+    #hist .history-action { color: #145E59; font-weight: 700; white-space: nowrap; }
+    table { border-color: #DDE7E4; }
+    th { color: #536765; }
+    input, select, textarea { border-color: #C7D5D1; color: #172A2A; }
+    .filename { min-width: 0; overflow-wrap: anywhere; }
+    .revision-picker select { min-width: 0; }
+    .reference-table-scroll { overscroll-behavior-x: contain; }
+
+    @media (hover: hover) and (pointer: fine) {
+      .btn:hover:not(:disabled) { background: #104E4A; border-color: #104E4A; box-shadow: 0 3px 9px rgba(20, 94, 89, .16); }
+      .btn.ghost:hover:not(:disabled) { background: #EDF7F4; border-color: #145E59; color: #145E59; }
+      nav button { transition: color 160ms ease, background-color 160ms ease, transform 160ms ease, box-shadow 160ms ease; }
+      nav button:hover { color: #145E59; background: #EDF7F4; transform: translateY(-2px); }
+      nav button.on:hover { background: #EDF7F4; box-shadow: inset 0 -3px 0 #145E59; }
+      nav button:active { transform: translateY(0); }
+      #v-dash #stats .stat, #v-dash #biz .stat, #v-dash .grid > .card { transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease, background-color 160ms ease; }
+      #v-dash #stats .stat:hover, #v-dash #biz .stat:hover, #v-dash .grid > .card:hover { transform: translateY(-3px); border-color: #145E59; box-shadow: 0 8px 18px rgba(23, 42, 42, .12); }
+      #v-dash #stats .stat:active, #v-dash #biz .stat:active, #v-dash .grid > .card:active { transform: translateY(0); }
+      .case-card:hover { transform: translateY(-3px); border-color: #145E59; box-shadow: 0 8px 18px rgba(23, 42, 42, .12); }
+      .case-card:active { transform: translateY(0); }
+      #hist tbody tr.click:hover { transform: translateY(-3px); background: #F4FAF8; box-shadow: 0 5px 12px rgba(23, 42, 42, .1); }
+    }
+    @media (max-width: 900px) {
+      .process-result-grid { grid-template-columns: 1fr; }
+      .evidence-card .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 600px) {
+      main { padding: 10px 12px 28px; }
+      header { gap: 8px; }
+      header nav { gap: 4px; }
+      nav button { min-height: 44px; padding: 8px 12px; white-space: nowrap; }
+      .upload-main { align-items: stretch; }
+      .upload-main > .choose-file { flex-basis: 100%; }
+      .upload-main > button:not(.choose-file) { flex: 1 1 calc(50% - 8px); }
+      .upload-main .filename { order: initial; flex-basis: 100%; max-width: 100%; min-height: 22px; }
+      .upload-controls { gap: 10px; }
+      .revision-picker { width: 100%; }
+      .revision-picker select { width: 100%; }
+      .evidence-card .two { grid-template-columns: 1fr; }
+      .decision-card h2 { font-size: clamp(28px, 8vw, 38px); overflow-wrap: anywhere; }
+      .decision-actions .action-buttons .btn { flex: 1 1 100%; }
+      .case-grid { grid-template-columns: 1fr; }
+      .case-card { min-height: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: .01ms !important; }
     }
   </style>
 </head>
@@ -1433,7 +1525,7 @@
        ============================================================ */
 
     // Starts a job, shows live progress, then shows the result card
-    async function runJob(start, label, { allowBatch = false, retryRateLimit = false } = {}) {
+    async function runJob(start, label, { allowBatch = false, retryRateLimit = false, sandbox: requestedSandbox = null } = {}) {
       if (busy || (batchBusy && !allowBatch)) return;
       const epoch = processEpoch;
 
@@ -1462,7 +1554,7 @@
         if (epoch !== processEpoch) return null;
         $('#uerr').innerHTML = '';
         const { job } = started;
-        const sandbox = window._sb || null;
+        const sandbox = requestedSandbox || started.sandbox || window._sb || null;
         const runId = await stream(job, epoch);
         if (epoch !== processEpoch || !runId) return null;
         const run = await api('/api/runs/' + runId + (sandbox ? '?sandbox=' + sandbox : ''));
@@ -1505,6 +1597,7 @@
     function setBusy(isBusy) {
       document.querySelectorAll('#demos,#tour,.demo .btn,#runall').forEach((el) => {
         el.disabled = isBusy;
+        el.setAttribute('aria-busy', String(isBusy));
         el.style.pointerEvents = isBusy ? 'none' : '';
         el.style.opacity = isBusy ? .6 : '';
       });
@@ -1574,15 +1667,35 @@
     async function refreshRevisionOptions() {
       try {
         const runs = await api('/api/runs');
-        const choices = runs.filter((r) => r.decision === 'needs_info' && r.actionable && !r.superseded_by);
-        $('#revision-of').innerHTML = '<option value="">New invoice</option>' + choices.map((r) => `<option value="${esc(r.id)}">${esc(r.invoice_number || r.source_name || r.id)} · ${esc(r.id)}</option>`).join('');
+        const choices = runs.filter((r) => ['needs_info', 'needs_review', 'rejected'].includes(r.decision) && r.actionable && !r.superseded_by);
+        $('#revision-of').innerHTML = '<option value="">New invoice</option>' + choices.map((r) => `<option value="${esc(r.id)}">${esc(r.invoice_number || r.source_name || r.id)} · ${esc(r.decision)} · ${esc(r.id)}</option>`).join('');
       } catch { /* Keep upload available if history cannot be loaded. */ }
     }
 
-    // Running one of the built-in demo invoices
-    const runSample = (sample, options = {}) => {
+    // Each built-in sample uses a throwaway store. Standalone cases carry their declared
+    // prerequisite runs into that same store so duplicate and balance checks retain context.
+    function newDemoSandboxId(prefix = 'demo_') {
+      const randomHex = [...crypto.getRandomValues(new Uint8Array(4))]
+        .map((b) => b.toString(16).padStart(2, '0')).join('');
+      return prefix + randomHex;
+    }
+
+    const runSample = async (sample, options = {}) => {
       $('#filename').textContent = sample.file;
-      return runJob(() => api('/api/process', post({ sample: sample.file })), sample.name, options);
+      const sandbox = options.sandbox || newDemoSandboxId();
+      if (!options.skipSetup) {
+        for (const setupFile of sample.setup || []) {
+          const setupSample = window._samples.find((item) => item.file === setupFile);
+          if (!setupSample) throw new Error(`Required demo setup was not found: ${setupFile}`);
+          const setupRun = await runJob(
+            () => api('/api/process', post({ sample: setupSample.file, sandbox })),
+            'Preparing demo · ' + setupSample.name,
+            { ...options, sandbox }
+          );
+          if (!setupRun) return null;
+        }
+      }
+      return runJob(() => api('/api/process', post({ sample: sample.file, sandbox })), sample.name, { ...options, sandbox });
     };
 
     $('#choose-file').onclick = () => $('#file').click();
@@ -1600,6 +1713,8 @@
       const currency = x.currency || null;
       const checks = r.checks || [];
       const closedPoCheck = checks.find((c) => c.id === 'po' && /closed PO/i.test(c.detail || ''));
+      const readerErrorCheck = checks.find((c) => c.id === 'extract' && /Automatic reading failed/i.test(c.detail || ''));
+      const duplicateDecisionCheck = checks.find((c) => (c.id === 'duplicate' && (c.label === 'Unchanged invoice resend' || ['reject', 'review'].includes(c.outcome))) || (c.id === 'revision_selection' && c.outcome === 'review'));
       const bankChangeHold = checks.some((c) => c.id === 'bank_notice' && c.outcome === 'review');
       const bankOtherBlocker = bankChangeHold && checks.find((c) => !['bank', 'bank_notice'].includes(c.id) && ['review', 'reject', 'info_needed'].includes(c.outcome));
       const billingEvidenceBlock = checks.find((c) => c.id === 'billing_evidence' && c.outcome !== 'ok');
@@ -1612,9 +1727,8 @@
       const poMatch = closedPoCheck && /closed PO (PO-[A-Z0-9_-]+(?:\.[A-Z0-9_-]+)*)/i.exec(closedPoCheck.detail);
       const tourCase = r.tour_case || null;
       const tourVendor = x.vendor_name || m.vendor_name || 'Vendor not available';
-      const tourInvoice = x.invoice_number || 'Invoice number unavailable';
-      const headline = tourCase ? `${tourVendor} · ${tourInvoice}` : poMatch ? `${poMatch[1]} is closed.` : String(d.headline || '').replace(/^(Approved for payment|On hold|Needs a person to review[^:]*|Rejected):\s*/, '');
-      const decisiveReason = closedPoCheck?.detail || d.reasons?.[0] || d.headline || 'Decision recorded by the rules engine.';
+      const decisiveReason = closedPoCheck?.detail || duplicateDecisionCheck?.detail || d.reasons?.[0] || d.headline || 'Decision recorded by the rules engine.';
+      const headline = poMatch ? `${poMatch[1]} is closed` : /already approved/i.test(decisiveReason) ? 'This invoice was already approved' : String(d.headline || '').replace(/^(Approved for payment|On hold|Needs a person to review[^:]*|Rejected):\s*/, '');
       const canSettle = ['needs_review', 'needs_info'].includes(status) && canEdit() && !window._sb && !r._sandbox && !r.superseded_by && r.actionable !== false && !r.override;
       const currencyLabel = x.currency ? esc(x.currency) : 'Currency unknown';
       const changeSentenceRaw = String(x.notes || '').split(/(?<=[.!?])\s+/).find((s) => /\b(?:bank|account|remittance|payment details)\b.{0,100}\b(?:change|chang|updated|new|replace|verify|confirm)|\b(?:change|chang|updated|new|replace|verify|confirm)\b.{0,100}\b(?:bank|account|remittance|payment details)\b/i.test(s));
@@ -1631,16 +1745,16 @@
             <div class="row">${chip(status)} ${r.override ? '<span class="chip s-needs_info">Settled by a person</span>' : ''}</div>
             ${tourCase ? `<div class="tour-case-label">Tour · Case ${tourCase.index} of ${tourCase.total} · ${esc(tourCase.title)} <span class="oc oc-ok tour-test-result">${tourCase.passed ? 'Test passed' : 'Test did not pass'}</span></div>` : ''}
             <h2>${esc(headline)}</h2>
+            ${!r.override && d.actions?.length ? `<div class="next-action"><div class="label">Next action</div><ul>${d.actions.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
             ${closedPoCheck ? '' : `<p class="decisive-reason">${esc(decisiveReason)}</p>`}
             <div class="summary-facts">
-              ${tourCase ? '' : `<div class="decision-vendor">${esc(tourVendor)}</div>`}
+              <div class="decision-vendor">${esc(tourVendor)}</div>
               <div class="decision-amount">${invoiceMoney(x.total, currency)}</div>
             </div>
             ${r.revision_of ? `<p class="mute">Revision of <b>${esc(r.revision_of)}</b>${x.revision_changes?.length ? ` · changes flagged: ${esc(x.revision_changes.join('; '))}` : ''}</p>` : ''}
             ${r.superseded_by ? `<p class="mute">Superseded by <b>${esc(r.superseded_by)}</b>. This version cannot be settled separately.</p>` : ''}
             ${r.duplicate_of ? `<p class="mute">Non-actionable resend of <b>${esc(r.duplicate_of)}</b>; the existing hold remains active.</p>` : ''}
             ${r.procurement?.recheck_ready ? `<p class="chip s-needs_info">Procurement recheck passed · ready for reviewer approval${r.procurement.authorized_po ? ` against ${esc(r.procurement.authorized_po)}` : ''}</p>` : ''}
-            ${!r.override && d.actions?.length ? `<div class="next-action"><div class="label">Next action</div><ul>${d.actions.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
             ${canSettle ? `<div class="decision-actions"><b>Your decision</b>${bankChangeHold ? `
               <div class="bank-verification" data-bank-verification>
                 <label for="verify-outcome-${r.id}">Bank-change verification outcome</label>
@@ -1655,14 +1769,13 @@
               </div>` : ''}<input class="reviewer-note" type="text" id="note-${r.id}" placeholder="Reviewer note (optional)"><div class="action-buttons"><button class="btn" data-ov="approved" ${approvalBlocked ? `disabled data-permanently-blocked aria-describedby="approval-block-${r.id}"` : (bankChangeHold ? `disabled aria-describedby="approval-block-${r.id}"` : '')}>Approve invoice</button><button class="btn ghost reject-btn" data-ov="rejected">Reject invoice</button>${approvalBlocked || bankChangeHold ? `<small class="approve-block-reason" id="approval-block-${r.id}" role="status">${approvalBlocked ? `Approve unavailable: ${esc(approvalBlockReason)}` : 'Approval requires confirmed verification from a trusted source, a method, and a short note.'}</small>` : ''}</div>${teachHTML(r)}<div class="teachmsg" id="tm-${r.id}"></div></div>` : ''}
             ${r.procurement?.history?.length ? `<details class="po-audit"><summary>Procurement audit</summary><div class="mute">Invoice reference ${esc(r.procurement.original_po_reference || 'not recorded')}${r.procurement.authorized_po ? ` · authorized ${esc(r.procurement.authorized_po)}` : ''}${r.procurement.history.map((e) => `<div>${esc(e.at)} · ${esc(e.reviewer || 'AP reviewer')} · ${esc(e.outcome)}${e.note ? ` · ${esc(e.note)}` : ''}${e.authorized_replacement_po ? ` · replacement ${esc(e.authorized_replacement_po)}` : ''}</div>`).join('')}</div></details>` : ''}
             ${r.settlement_audit?.length ? `<details class="po-audit"><summary>Settlement audit (${r.settlement_audit.length})</summary><div class="mute">${r.settlement_audit.map((e) => `<div>${esc(e.at)} · ${esc(e.actor_id || 'No authenticated actor ID')} (${esc(e.actor_type)}) · ${esc(e.action)} ${esc(e.outcome)} · invoice ${esc(e.invoice_number || 'unknown')} · PO ${esc(e.po || 'unresolved')} · ${esc(e.reason)}</div>`).join('')}</div></details>` : ''}
-            ${r.procurement?.required && ['needs_review', 'needs_info'].includes(status) && canEdit() && !window._sb && !r._sandbox ? `
+            ${(r.procurement?.required || readerErrorCheck) && ['needs_review', 'needs_info'].includes(status) && canEdit() && !window._sb && !r._sandbox && !r.superseded_by && r.actionable !== false && !r.override ? `
               <div class="actions procurement-recheck">
-                <b>Procurement recheck</b>
-                <p class="mute">Rechecks this stored invoice against current vendor data, PO status, currency, and remaining balance. The printed PO reference stays on the invoice.</p>
-                <label for="replacement-po-${r.id}">Authorized replacement PO (optional)</label>
-                <input id="replacement-po-${r.id}" type="text" maxlength="30" placeholder="Leave blank to recheck ${esc(r.procurement.authorized_po || r.procurement.original_po_reference || 'the original PO')}" value="">
-                <input type="text" id="recheck-note-${r.id}" placeholder="Procurement authorization note (required for a replacement)">
-                <button class="btn ghost" data-recheck>Recheck existing invoice</button>
+                <b>${readerErrorCheck ? 'Retry document reading' : 'Procurement recheck'}</b>
+                <p class="mute">${readerErrorCheck ? 'Retries the stored text document with the deterministic reader. The original read failure remains in the audit history; the result is checked against current vendor data, PO status, currency, and remaining balance.' : 'Rechecks this stored invoice against current vendor data, PO status, currency, and remaining balance. The printed PO reference stays on the invoice.'}</p>
+                ${r.procurement?.required ? `<label for="replacement-po-${r.id}">Authorized replacement PO (optional)</label><input id="replacement-po-${r.id}" type="text" maxlength="30" placeholder="Leave blank to recheck ${esc(r.procurement.authorized_po || r.procurement.original_po_reference || 'the original PO')}" value="">` : ''}
+                <input type="text" id="recheck-note-${r.id}" placeholder="${readerErrorCheck ? 'Reviewer note (optional)' : 'Procurement authorization note (required for a replacement)'}">
+                <button class="btn ghost" data-recheck>${readerErrorCheck ? 'Retry and recheck invoice' : 'Recheck existing invoice'}</button>
               </div>` : ''}
             ${d.what_would_change?.length ? `<details class="decision-more"><summary>What would change this decision?</summary><ul>${d.what_would_change.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
             ${d.vendor_message ? `<details class="decision-more"><summary>Message to vendor</summary><div class="msg">${esc(d.vendor_message)}</div></details>` : ''}
@@ -1862,8 +1975,8 @@
         button.onclick = async () => {
           button.disabled = true;
           try {
-            const replacementPo = $('#replacement-po-' + run.id).value.trim();
-            const note = $('#recheck-note-' + run.id).value;
+            const replacementPo = ($('#replacement-po-' + run.id)?.value || '').trim();
+            const note = $('#recheck-note-' + run.id)?.value || '';
             const updated = await api('/api/runs/' + run.id + '/recheck', post({ replacement_po: replacementPo, note }));
             root.innerHTML = resultHTML(updated, root.id !== 'result');
             bindOverride(updated, root);
@@ -1946,7 +2059,15 @@
     async function loadDash() {
       loadBiz().catch(() => { });
 
-      const [stats, runs] = await Promise.all([api('/api/stats'), api('/api/runs')]);
+      let stats, runs;
+      try {
+        [stats, runs] = await Promise.all([api('/api/stats'), api('/api/runs')]);
+        if (!Array.isArray(runs)) throw new Error('The history endpoint returned an invalid run list.');
+      } catch (error) {
+        $('#hist').innerHTML = `<div class="err">History could not be loaded: ${esc(error.message)}</div>`;
+        $('#pos').innerHTML = `<div class="err">PO balances could not be loaded: ${esc(error.message)}</div>`;
+        return;
+      }
       const byDecision = stats.by_decision || {};
 
       // Count cards across the top
@@ -1970,15 +2091,17 @@
         $('#hist').innerHTML = `
           <table>
             <thead>
-              <tr><th>Vendor</th><th>Invoice</th><th class="num">Total</th><th>Result</th></tr>
+              <tr><th>Vendor</th><th>Invoice</th><th class="num">Total</th><th>Final status</th><th>Reason</th><th>Open</th></tr>
             </thead>
             <tbody>
               ${runs.map((r) => `
-                <tr class="click" data-id="${r.id}">
+                <tr class="click" data-id="${esc(r.id)}" role="button" tabindex="0" aria-label="Open ${esc(r.vendor_name || 'invoice')} ${esc(r.invoice_number || '')}, ${esc(r.decision)}">
                   <td>${esc(r.vendor_name || 'Not available')}</td>
                   <td>${esc(r.invoice_number || 'Not available')}${r.revision_of ? `<div class="mute" style="font-size:12px">Revision of ${esc(r.revision_of)}</div>` : ''}${r.superseded_by ? `<div class="mute" style="font-size:12px">Superseded by ${esc(r.superseded_by)}</div>` : ''}${r.duplicate_of ? `<div class="mute" style="font-size:12px">Non-actionable resend of ${esc(r.duplicate_of)}</div>` : ''}</td>
                   <td class="num">${invoiceMoney(r.total, r.currency)}</td>
                   <td>${chip(r.decision)}</td>
+                  <td>${esc(r.reason || 'Decision recorded.')}</td>
+                  <td><span class="history-action">View case →</span></td>
                 </tr>
               `).join('')}
             </tbody>
@@ -1990,6 +2113,9 @@
 
       document.querySelectorAll('#hist .click').forEach((row) => {
         row.onclick = () => openRun(row.dataset.id);
+        row.onkeydown = (event) => {
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openRun(row.dataset.id); }
+        };
       });
 
       // How much of each PO has been billed
@@ -1999,8 +2125,9 @@
           <div style="margin-bottom:14px">
             <div class="row">
               <b style="flex:1">${p.po}</b>
-              <span class="mute" style="font-size:13px">${money(p.billed)} of ${money(p.amount)}</span>
+              <span class="mute" style="font-size:13px">${esc(p.status === 'closed' ? 'Closed' : 'Open')} · ${moneyWithCurrency(p.remaining, p.currency)} remaining</span>
             </div>
+            <div class="mute" style="font-size:12px;margin:2px 0 6px">${moneyWithCurrency(p.billed, p.currency)} billed of ${moneyWithCurrency(p.amount, p.currency)}</div>
             <div class="bar"><i style="width:${percent}%"></i></div>
           </div>
         `;
@@ -2219,6 +2346,7 @@
           <h4>${esc(caseTitle)}</h4>
           <div class="case-outcome">${chip(run.decision_status)} <span class="oc ${isPassed ? 'oc-ok' : 'oc-reject'}">${isPassed ? 'Test passed' : 'Test failed'}</span></div>
           <p>${esc(fields.vendor_name || run.matched?.vendor_name || 'Vendor not available')} · ${esc(fields.invoice_number || 'Invoice number unavailable')}</p>
+          <span class="case-action">View case →</span>
         </button>`;
       }).join('');
       return `<section class="batch-summary tour-summary" aria-label="Completed tour cases">
@@ -2283,11 +2411,12 @@
         closeModal();
         if (busy || batchBusy) return;
         batchBusy = true; setBusy(true); $('#tourcap').innerHTML = '';
+        const sandbox = newDemoSandboxId();
         const results = [];
         let complete = true;
         try {
           for (const sample of window._samples) {
-            const run = await runSample(sample, { allowBatch: true, retryRateLimit: true });
+            const run = await runSample(sample, { allowBatch: true, retryRateLimit: true, sandbox, skipSetup: true });
             if (!run) { complete = false; break; }
             results.push({ run, sample });
             await new Promise((resolve) => setTimeout(resolve, 1200));
@@ -2491,9 +2620,7 @@
       tab('run');
 
       // A random id so the tour uses its own temporary copy of the data
-      const randomHex = [...crypto.getRandomValues(new Uint8Array(4))]
-        .map((b) => b.toString(16).padStart(2, '0')).join('');
-      const sandbox = 'tour_' + randomHex;
+      const sandbox = newDemoSandboxId('tour_');
       window._sb = sandbox;
 
       const results = [];
@@ -2518,7 +2645,7 @@
           const run = await runJob(
             () => api('/api/process', post({ sample: step.file, sandbox })),
             sample.name,
-            { allowBatch: true, retryRateLimit: true }
+            { allowBatch: true, retryRateLimit: true, sandbox }
           );
           if (tourEpoch !== processEpoch) return;
           if (!run) { complete = false; break; }

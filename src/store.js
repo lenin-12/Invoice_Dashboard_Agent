@@ -1,35 +1,59 @@
-// Persistence: every run is saved so the dashboard can show history, and so duplicate detection and
-// "how much of this PO is already billed" work across runs. SQLite, one file.
+// Persistence: every run is saved so history, duplicate detection, and PO consumption share one store.
 // Prefer better-sqlite3; if its native build is missing (common on fresh installs), fall back to Node's built-in SQLite
 // so the app still starts. Both expose the same prepare/run/get/all calls used below.
-let Database, DB_DRIVER;
-try { Database = require('better-sqlite3'); new Database(':memory:').close(); DB_DRIVER = 'better-sqlite3'; }
-catch { Database = require('node:sqlite').DatabaseSync; DB_DRIVER = 'node:sqlite'; }
+let Database, LOCAL_DB_DRIVER;
+try { Database = require('better-sqlite3'); new Database(':memory:').close(); LOCAL_DB_DRIVER = 'better-sqlite3'; }
+catch { Database = require('node:sqlite').DatabaseSync; LOCAL_DB_DRIVER = 'node:sqlite'; }
+const { TursoSyncDatabase } = require('./turso-sync');
+const DB_DRIVER = process.env.TURSO_DATABASE_URL || process.env.TURSO_AUTH_TOKEN ? 'turso' : LOCAL_DB_DRIVER;
 const fs = require('fs');
 const path = require('path');
 const { normInvoiceNo, DEFAULT_CONFIG, evaluate, matchVendor, normPo } = require('./rules');
+const { effectiveStatus, canRevise, invoiceChain, classifyChain } = require('./resubmission-policy');
 const { groundExtraction } = require('./document-grounding');
 const SEED_VERSION = 2;
 
 const DATA = path.join(__dirname, '..', 'data');
 const load = (f) => JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8'));
 
-function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db')) {
-  if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
-  const db = new Database(file);
+function describeTursoInitializationError(error) {
+  const message = String(error?.message || error || 'Unknown database error').split('\n')[0];
+  const permissionDenied = error?.code === 'BLOCKED' || /SQL write operations are forbidden|write permission|read.only/i.test(message);
+  if (permissionDenied) {
+    return new Error('Turso connected, but the configured database token cannot write. InvoiceDesk needs read/write access to create its schema and persist invoices. Replace TURSO_AUTH_TOKEN with a full-access database token, then restart. No local database was opened.');
+  }
+  return new Error(`Could not initialize the configured Turso database: ${message}. No local database was opened.`);
+}
+
+function openStore(file) {
+  let db;
+  if (file == null && (process.env.TURSO_DATABASE_URL || process.env.TURSO_AUTH_TOKEN)) {
+    const url = process.env.TURSO_DATABASE_URL, authToken = process.env.TURSO_AUTH_TOKEN;
+    if (!url || !authToken) throw new Error('Turso database configuration is incomplete: set both TURSO_DATABASE_URL and TURSO_AUTH_TOKEN. No local database was opened.');
+    try { db = new TursoSyncDatabase(url, authToken); }
+    catch (error) { throw new Error(`Could not connect to configured Turso database: ${error.message}. No local database was opened.`); }
+  } else {
+    file ||= process.env.DB_FILE || path.join(DATA, 'invoicedesk.db');
+    if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
+    db = new Database(file);
+  }
+  try {
   db.exec(`CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, source_name TEXT, vendor_id TEXT, vendor_name TEXT,
     invoice_number TEXT, invoice_number_norm TEXT, invoice_date TEXT, total REAL, currency TEXT, po TEXT,
     decision TEXT NOT NULL, headline TEXT, duration_ms INTEGER, result_json TEXT NOT NULL, trace_json TEXT NOT NULL, override_json TEXT)`);
   const runColumns = new Set(db.prepare('PRAGMA table_info(runs)').all().map((c) => c.name));
-  for (const [name, sql] of [['revision_of', 'TEXT'], ['superseded_by', 'TEXT'], ['duplicate_of', 'TEXT'], ['actionable', 'INTEGER NOT NULL DEFAULT 1'], ['authorized_po', 'TEXT'], ['recheck_ready', 'INTEGER NOT NULL DEFAULT 0'], ['procurement_required', 'INTEGER NOT NULL DEFAULT 0']]) {
+  for (const [name, sql] of [['revision_of', 'TEXT'], ['superseded_by', 'TEXT'], ['duplicate_of', 'TEXT'], ['actionable', 'INTEGER NOT NULL DEFAULT 1'], ['authorized_po', 'TEXT'], ['recheck_ready', 'INTEGER NOT NULL DEFAULT 0'], ['procurement_required', 'INTEGER NOT NULL DEFAULT 0'], ['source_sha256', 'TEXT']]) {
     if (!runColumns.has(name)) db.exec(`ALTER TABLE runs ADD COLUMN ${name} ${sql}`);
   }
   // Vendors and POs live in the database so they can be added, changed and removed from the app. They are seeded from data/*.json the first time.
   db.exec('CREATE TABLE IF NOT EXISTS vendors (id TEXT PRIMARY KEY, json TEXT NOT NULL)');
   db.exec('CREATE TABLE IF NOT EXISTS purchase_orders (po TEXT PRIMARY KEY, json TEXT NOT NULL)');
   db.exec('CREATE TABLE IF NOT EXISTS master_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, detail TEXT NOT NULL)');
-  const seed = (table, key, rows) => { for (const r of rows) db.prepare(`INSERT OR REPLACE INTO ${table} (${key}, json) VALUES (?, ?)`).run(r[key], JSON.stringify(r)); };
+  const seed = (table, key, rows) => {
+    if (db.isTurso) return db.batch(rows.map((r) => ({ sql: `INSERT OR REPLACE INTO ${table} (${key}, json) VALUES (?, ?)`, args: [r[key], JSON.stringify(r)] })));
+    for (const r of rows) db.prepare(`INSERT OR REPLACE INTO ${table} (${key}, json) VALUES (?, ?)`).run(r[key], JSON.stringify(r));
+  };
   db.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)');
   db.exec('CREATE TABLE IF NOT EXISTS learned_rules (id TEXT PRIMARY KEY, json TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1)');
   db.exec('CREATE TABLE IF NOT EXISTS run_files (run_id TEXT PRIMARY KEY, name TEXT, mime TEXT, data BLOB)');
@@ -44,11 +68,16 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
     vendor_id TEXT, po TEXT, reason TEXT NOT NULL)`);
   const metaGet = (k) => { const r = db.prepare('SELECT v FROM meta WHERE k = ?').get(k); return r ? r.v : null; };
   const metaSet = (k, v) => db.prepare('INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)').run(k, String(v));
-  const seedNew = (table, key, rows) => { for (const r of rows) if ((r.since || 1) > 1) db.prepare(`INSERT OR IGNORE INTO ${table} (${key}, json) VALUES (?, ?)`).run(r[key], JSON.stringify(r)); };
-  if (db.prepare('SELECT COUNT(*) AS n FROM vendors').get().n === 0) { seed('vendors', 'id', load('vendors.json')); seed('purchase_orders', 'po', load('purchase_orders.json')); metaSet('seed_version', SEED_VERSION); }
-  else if (Number(metaGet('seed_version') || 1) < SEED_VERSION) { // an older database gets the demo data added in later versions, once
+  const seedNew = (table, key, rows) => {
+    const selected = rows.filter((r) => (r.since || 1) > 1);
+    if (db.isTurso) return db.batch(selected.map((r) => ({ sql: `INSERT OR IGNORE INTO ${table} (${key}, json) VALUES (?, ?)`, args: [r[key], JSON.stringify(r)] })));
+    for (const r of selected) db.prepare(`INSERT OR IGNORE INTO ${table} (${key}, json) VALUES (?, ?)`).run(r[key], JSON.stringify(r));
+  };
+  const seedTx = (fn) => { db.exec('BEGIN IMMEDIATE'); try { fn(); db.exec('COMMIT'); } catch (error) { try { db.exec('ROLLBACK'); } catch { /* preserve original error */ } throw error; } };
+  if (db.prepare('SELECT COUNT(*) AS n FROM vendors').get().n === 0) seedTx(() => { seed('vendors', 'id', load('vendors.json')); seed('purchase_orders', 'po', load('purchase_orders.json')); metaSet('seed_version', SEED_VERSION); });
+  else if (Number(metaGet('seed_version') || 1) < SEED_VERSION) seedTx(() => { // older stores receive later demo rows once
     seedNew('vendors', 'id', load('vendors.json')); seedNew('purchase_orders', 'po', load('purchase_orders.json')); metaSet('seed_version', SEED_VERSION);
-  }
+  });
   const vendors = [], purchaseOrders = []; // same array objects are handed to the rules engine, so they are refreshed in place
   const reload = () => {
     vendors.length = 0; vendors.push(...db.prepare('SELECT json FROM vendors ORDER BY rowid').all().map((r) => JSON.parse(r.json)));
@@ -119,29 +148,36 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
       const history = rows.map((r) => {
         const j = JSON.parse(r.result_json), extracted = j.extracted || {};
         let settlement = null; try { settlement = r.override_json ? JSON.parse(r.override_json) : null; } catch { /* preserve the engine reason if old audit data is malformed */ }
-        return { run_id: r.id, vendor_id: r.vendor_id, invoice_number: r.invoice_number, invoice_number_norm: r.invoice_number_norm, invoice_date: r.invoice_date, total: r.total, currency: r.currency, decision: r.decision,
-          extracted, revision_of: r.revision_of || extracted.revision_of || null, superseded_by: r.superseded_by || null, duplicate_of: r.duplicate_of || extracted.duplicate_of || null, actionable: r.actionable !== 0,
-          bank_account_last4: extracted.bank_account_last4 || null, reason: settlement?.note || j.decision?.reasons?.[0] || j.decision?.headline || null, settled_by_person: !!settlement };
+        const engineDecision = j.decision?.status || r.decision;
+        const effectiveDecision = effectiveStatus({ decision: r.decision, override: settlement, effective_decision: settlement?.to });
+        const engineReason = j.decision?.reasons?.[0] || j.decision?.headline || null;
+        return { run_id: r.id, created_at: r.created_at, vendor_id: r.vendor_id, vendor_name: r.vendor_name, invoice_number: r.invoice_number, invoice_number_norm: r.invoice_number_norm, invoice_date: r.invoice_date, total: r.total, currency: r.currency, po: r.po, decision: effectiveDecision, effective_decision: effectiveDecision, engine_decision: engineDecision,
+          extracted, source_sha256: r.source_sha256 || null, revision_of: r.revision_of || extracted.revision_of || null, superseded_by: r.superseded_by || null, duplicate_of: r.duplicate_of || extracted.duplicate_of || null, actionable: r.actionable !== 0,
+          bank_account_last4: extracted.bank_account_last4 || null, engine_reason: engineReason, reason: settlement?.note || engineReason, settled_by_person: !!settlement };
       });
       const consumed = {};
-      for (const r of db.prepare("SELECT po, SUM(total) AS t FROM runs WHERE decision = 'approved' AND po IS NOT NULL GROUP BY po").all()) consumed[r.po] = r.t;
+      for (const r of db.prepare('SELECT po, total, decision, override_json FROM runs WHERE po IS NOT NULL').all()) {
+        let settlement = null; try { settlement = r.override_json ? JSON.parse(r.override_json) : null; } catch { /* use persisted decision for malformed legacy settlement data */ }
+        if (effectiveStatus({ decision: r.decision, override: settlement }) === 'approved') consumed[r.po] = (consumed[r.po] || 0) + Number(r.total || 0);
+      }
       return { vendors, purchaseOrders, history, consumed, rules: store.rules() };
     },
     // Resolve a submission against every version of the matched vendor/invoice chain.
-    prepareSubmission(x, selectedCase = null) {
+    prepareSubmission(x, selectedCase = null, sourceSha256 = null) {
       const vendor = matchVendor(x.vendor_name, vendors).vendor;
       const invoice_number_norm = normInvoiceNo(x.invoice_number);
       if (!vendor || !invoice_number_norm) return {};
-      const chain = store.context().history.filter((h) => h.vendor_id === vendor.id && h.invoice_number_norm === invoice_number_norm);
-      if (!chain.length) return {};
-      if (chain.some((h) => h.decision === 'approved')) return { already_approved: true };
-      const waiting = chain.filter((h) => h.actionable && !h.superseded_by && h.decision === 'needs_info');
-      if (!selectedCase && waiting.length > 1) return { ambiguous: true, candidate_ids: waiting.map((h) => h.run_id) };
-      const activeVersions = chain.filter((h) => h.actionable && !h.superseded_by);
-      const active = selectedCase
-        ? activeVersions.find((h) => h.run_id === selectedCase && h.decision === 'needs_info')
-        : waiting[0] || (activeVersions.length === 1 && ['needs_review', 'rejected'].includes(activeVersions[0].decision) ? activeVersions[0] : null);
-      if (!active) return {};
+      const chain = invoiceChain(store.context().history, vendor.id, invoice_number_norm);
+      const classification = classifyChain(chain, sourceSha256);
+      if (classification.kind === 'already_approved') return { already_approved: true, approved_run_id: classification.approved_version.run_id };
+      if (classification.kind === 'new_invoice') return { kind: 'new_invoice' };
+      if (!selectedCase && classification.kind === 'selection_required') return { ambiguous: true, candidate_ids: classification.candidates.map((entry) => entry.run_id) };
+      if (!selectedCase && classification.kind === 'unchanged_resend') return { duplicate_of: classification.prior_version.run_id, non_actionable: true };
+      const activeVersions = chain.filter(canRevise);
+      const active = selectedCase ? activeVersions.find((h) => h.run_id === selectedCase) : classification.prior_version;
+      if (selectedCase && !active && activeVersions.length) return { kind: 'selection_required', candidates: activeVersions.map((entry) => entry.run_id) };
+      if (!active) return { kind: 'new_invoice' };
+      if (selectedCase && sourceSha256 && active.source_sha256 === sourceSha256) return { duplicate_of: active.run_id, non_actionable: true };
       const j = db.prepare('SELECT result_json FROM runs WHERE id = ?').get(active.run_id);
       const prior = JSON.parse(j.result_json).extracted || {};
       const priorChecks = JSON.parse(j.result_json).checks || [];
@@ -162,7 +198,7 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
       if (String(prior.currency || '').trim() && String(x.currency || '').trim()) compare('currency', prior.currency, x.currency, (v) => String(v).trim().toUpperCase());
       compare('line items', prior.line_items, x.line_items, (v) => JSON.stringify((Array.isArray(v) ? v : []).map((l) => ({ description: normText(l.description), quantity: money(l.quantity), unit_price: money(l.unit_price), amount: money(l.amount) })).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))));
       if (prior.description && x.description) compare('description', prior.description, x.description, normText);
-      const requestedChecks = active.decision === 'needs_info' ? priorChecks.filter((c) => c.outcome === 'info_needed') : [];
+      const requestedChecks = active.engine_decision === 'needs_info' ? priorChecks.filter((c) => c.outcome === 'info_needed') : [];
       const suppliesRequestedField = (name) => {
         const n = normText(name).replace(/^a clearer /, '');
         if (/currency/.test(n)) return /^[A-Z]{3}$/.test(String(x.currency || '').trim().toUpperCase());
@@ -178,11 +214,9 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
       const resolvesRequest = requestedChecks.some((c) => (c.missing || []).some(suppliesRequestedField)
         || (c.id === 'currency' && suppliesRequestedField('currency'))
         || (c.id === 'po' && suppliesRequestedField('PO number')));
-      if (active.decision === 'needs_info' && !resolvesRequest && comparableChanges.length === 0) return { duplicate_of: active.run_id, non_actionable: true };
-      if (active.decision !== 'needs_info' && comparableChanges.length === 0) return { duplicate_of: active.run_id, non_actionable: true };
-      const changes = [...comparableChanges];
-      if (active.decision !== 'needs_info' && active.reason) changes.unshift(`earlier ${active.decision} case reason: ${active.reason}`);
-      return { revision_of: active.run_id, revision_changes: changes };
+      if (active.engine_decision === 'needs_info' && !resolvesRequest && comparableChanges.length === 0) return { duplicate_of: active.run_id, non_actionable: true };
+      if (active.decision !== 'needs_info' && !resolvesRequest && comparableChanges.length === 0) return { duplicate_of: active.run_id, non_actionable: true };
+      return { kind: 'revision', prior_version: active.run_id, revision_of: active.run_id, revision_changes: comparableChanges, revision_resolves_info: resolvesRequest, revision_prior_reason: active.reason || null };
     },
     save(run) {
       let x = run.extracted || {};
@@ -202,15 +236,15 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
           }
         }
         const m = run.matched || {};
-        const duplicateOf = x.duplicate_of || null;
+      const duplicateOf = x.duplicate_of || null;
         const actionable = duplicateOf ? 0 : 1;
-        db.prepare(`INSERT INTO runs (id, created_at, source_name, vendor_id, vendor_name, invoice_number, invoice_number_norm, invoice_date, total, currency, po, decision, headline, duration_ms, result_json, trace_json, revision_of, duplicate_of, actionable)
-                    VALUES (@id, @created_at, @source_name, @vendor_id, @vendor_name, @invoice_number, @invoice_number_norm, @invoice_date, @total, @currency, @po, @decision, @headline, @duration_ms, @result_json, @trace_json, @revision_of, @duplicate_of, @actionable)`).run({
+        db.prepare(`INSERT INTO runs (id, created_at, source_name, vendor_id, vendor_name, invoice_number, invoice_number_norm, invoice_date, total, currency, po, decision, headline, duration_ms, result_json, trace_json, revision_of, duplicate_of, actionable, source_sha256)
+                    VALUES (@id, @created_at, @source_name, @vendor_id, @vendor_name, @invoice_number, @invoice_number_norm, @invoice_date, @total, @currency, @po, @decision, @headline, @duration_ms, @result_json, @trace_json, @revision_of, @duplicate_of, @actionable, @source_sha256)`).run({
         id: run.id, created_at: run.created_at, source_name: run.source_name, vendor_id: m.vendor_id || null, vendor_name: m.vendor_name || x.vendor_name || null,
         invoice_number: x.invoice_number || null, invoice_number_norm: x.invoice_number ? normInvoiceNo(x.invoice_number) : null, invoice_date: x.invoice_date || null,
         total: x.total ?? null, currency: x.currency || null, po: m.po || null, decision: run.decision.status, headline: run.decision.headline, duration_ms: run.duration_ms,
         result_json: JSON.stringify({ extracted: x, checks: run.checks, decision: run.decision, matched: m, explanation: run.explanation, source: run.source }), trace_json: JSON.stringify(run.trace),
-        revision_of: x.revision_of || null, duplicate_of: duplicateOf, actionable,
+        revision_of: x.revision_of || null, duplicate_of: duplicateOf, actionable, source_sha256: run.source_sha256 || null,
       });
         if ((run.checks || []).some((c) => c.id === 'po' && /(closed PO|belongs to a different vendor|does not exist)/i.test(c.detail || ''))) db.prepare('UPDATE runs SET procurement_required = 1 WHERE id = ?').run(run.id);
         if (x.revision_of && !duplicateOf) db.prepare('UPDATE runs SET superseded_by = ?, actionable = 0 WHERE id = ?').run(run.id, x.revision_of);
@@ -219,8 +253,13 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
       return run.id;
     },
     list(limit = 100) {
-      return db.prepare('SELECT id, created_at, source_name, vendor_name, invoice_number, invoice_date, total, currency, po, decision, headline, duration_ms, override_json, revision_of, superseded_by, duplicate_of, actionable FROM runs ORDER BY created_at DESC, rowid DESC LIMIT ?').all(limit)
-        .map((r) => ({ ...r, overridden: !!r.override_json, override_json: undefined, actionable: !!r.actionable }));
+      return db.prepare('SELECT id, created_at, source_name, vendor_name, invoice_number, invoice_date, total, currency, po, decision, headline, duration_ms, result_json, override_json, revision_of, superseded_by, duplicate_of, actionable FROM runs ORDER BY created_at DESC, rowid DESC LIMIT ?').all(limit)
+        .map((r) => {
+          let result = {}; try { result = JSON.parse(r.result_json || '{}'); } catch { /* keep list rows available if a legacy result is malformed */ }
+          const override = r.override_json ? (() => { try { return JSON.parse(r.override_json); } catch { return null; } })() : null;
+          const duplicateReason = result.checks?.find((check) => (check.id === 'duplicate' && (check.label === 'Unchanged invoice resend' || ['reject', 'review'].includes(check.outcome))) || (check.id === 'revision_selection' && check.outcome === 'review'))?.detail;
+          return { ...r, decision: override?.to || r.decision, reason: override?.note || duplicateReason || result.decision?.reasons?.[0] || result.decision?.headline || r.headline || 'Decision recorded.', overridden: !!override, result_json: undefined, override_json: undefined, actionable: !!r.actionable };
+        });
     },
     get(id) {
       const r = db.prepare('SELECT * FROM runs WHERE id = ?').get(id);
@@ -228,12 +267,13 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
       const procurementHistory = db.prepare('SELECT at, original_po_reference, authorized_replacement_po, note, reviewer, outcome FROM procurement_rechecks WHERE run_id = ? ORDER BY id').all(r.id);
       const result = JSON.parse(r.result_json);
       const matched = { ...(result.matched || {}) };
+      let override = null; try { override = r.override_json ? JSON.parse(r.override_json) : null; } catch { /* malformed legacy override does not hide run details */ }
       matched.vendor_bank_last4 = vendors.find((v) => v.id === matched.vendor_id)?.bank_last4 || null;
       matched.po_vendor_id = purchaseOrders.find((po) => po.po === matched.po)?.vendor_id || null;
       if (!matched.po_status && matched.po) matched.po_status = purchaseOrders.find((po) => po.po === matched.po)?.status || null;
-      return { id: r.id, created_at: r.created_at, source_name: r.source_name, duration_ms: r.duration_ms, decision_status: r.decision, revision_of: r.revision_of || null, superseded_by: r.superseded_by || null, duplicate_of: r.duplicate_of || null, actionable: !!r.actionable,
+      return { id: r.id, created_at: r.created_at, source_name: r.source_name, duration_ms: r.duration_ms, decision_status: override?.to || r.decision, revision_of: r.revision_of || null, superseded_by: r.superseded_by || null, duplicate_of: r.duplicate_of || null, actionable: !!r.actionable,
         ...result, matched, procurement: { ...result.procurement, original_po_reference: result.extracted?.po_reference || null, authorized_po: r.authorized_po || null, required: !!r.procurement_required, recheck_ready: !!r.recheck_ready, history: procurementHistory },
-        trace: JSON.parse(r.trace_json), override: r.override_json ? JSON.parse(r.override_json) : null,
+        trace: JSON.parse(r.trace_json), override,
         settlement_audit: db.prepare('SELECT at, actor_id, actor_type, reviewer_label, action, outcome, invoice_number, vendor_id, po, reason FROM settlement_audit WHERE run_id = ? ORDER BY id').all(r.id) };
     },
     // A human reviewer settles a waiting invoice. Every settlement attempt is retained separately;
@@ -246,6 +286,10 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
         const r = db.prepare('SELECT * FROM runs WHERE id = ?').get(id);
         if (!r) return null;
         const persisted = JSON.parse(r.result_json);
+        const recordedOverride = (() => { try { return r.override_json ? JSON.parse(r.override_json) : null; } catch { return null; } })();
+        const persistedFinalStatus = effectiveStatus({ decision: r.decision, override: recordedOverride });
+        const priorChain = invoiceChain(store.context().history, r.vendor_id, r.invoice_number_norm);
+        const priorApproval = classifyChain(priorChain, null, id).approved_version;
         const initialX = persisted.extracted || {};
         const originalPo = r.authorized_po || initialX.po_reference || r.po || null;
         const at = new Date().toISOString();
@@ -258,13 +302,16 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
         };
         const block = (reason, po, vendorId) => audit('blocked', reason, po, vendorId);
         if (!['approved', 'rejected'].includes(status)) return block('status must be approved or rejected');
+        if (status === 'approved' && persistedFinalStatus === 'approved') return block('Only runs waiting for a person can be settled; this invoice is already approved.');
+        if (status === 'approved' && priorApproval) return block(`Already approved (invoice already approved): an approved version exists in case ${priorApproval.run_id}; this invoice version${r.superseded_by ? ` was superseded by ${r.superseded_by} and` : ''} cannot consume PO balance again.`, r.po, r.vendor_id);
         if (r.superseded_by) {
-          const newer = db.prepare('SELECT decision FROM runs WHERE id = ?').get(r.superseded_by);
-          const state = newer?.decision === 'approved' ? ' and that newer version is already approved' : '';
+          const newer = db.prepare('SELECT decision, override_json FROM runs WHERE id = ?').get(r.superseded_by);
+          let newerOverride = null; try { newerOverride = newer?.override_json ? JSON.parse(newer.override_json) : null; } catch { /* old audit may be malformed */ }
+          const state = (newerOverride?.to || newer?.decision) === 'approved' ? ' and that newer version is already approved' : '';
           return block(`This invoice version was superseded by ${r.superseded_by}${state}; reviewers cannot settle it separately.`);
         }
         if (!r.actionable) return block('This resend is non-actionable and cannot be settled.');
-        if (!['needs_review', 'needs_info'].includes(r.decision)) return block(`Only runs waiting for a person can be settled (this one is ${r.decision}).`);
+        if (!['needs_review', 'needs_info'].includes(persistedFinalStatus)) return block(`Only runs waiting for a person can be settled (this one is ${persistedFinalStatus}).`);
 
         const bankChangeHold = (persisted.checks || []).some((c) => c.id === 'bank_notice' && c.outcome === 'review');
         let recordedVerification = null;
@@ -330,8 +377,9 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
           if ((r.procurement_required || hasClosedPoHold || r.authorized_po) && (!r.recheck_ready || currentEval.decision.status !== 'approved')) {
             return block('Procurement recheck is required, and every current invoice check must pass before approval. Recheck this invoice after updating the PO.', po.po, vendorId);
           }
-          const duplicate = db.prepare("SELECT id FROM runs WHERE id != ? AND vendor_id = ? AND invoice_number_norm = ? AND decision = 'approved' ORDER BY rowid LIMIT 1").get(id, vendorId, r.invoice_number_norm);
-          if (duplicate) return block(`Invoice already approved in case ${duplicate.id}; this copy cannot consume the PO balance again.`, po.po, vendorId);
+          const effectiveChain = invoiceChain(store.context().history, vendorId, r.invoice_number_norm);
+          const duplicate = classifyChain(effectiveChain, null, id).approved_version;
+          if (duplicate) return block(`Already approved in case ${duplicate.run_id}; this copy cannot consume the PO balance again.`, po.po, vendorId);
           const before = Number(currentEval.matched?.po_remaining_before);
           if (Number.isFinite(before)) poBalanceEffect = { po: po.po, currency: po.currency, invoice_amount: Number(x.total), remaining_before: before, remaining_after: Math.round((before - Number(x.total)) * 100) / 100 };
         } else approvalReason = String(note || 'Reviewer rejected the invoice.').trim().slice(0, 1000);
@@ -349,8 +397,21 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
         const r = db.prepare('SELECT * FROM runs WHERE id = ?').get(id);
         if (!r) return null;
         if (r.superseded_by || !r.actionable) throw new Error('This invoice version is no longer active and cannot be rechecked.');
-        if (r.decision !== 'needs_review') throw new Error('Only an invoice waiting for review can be rechecked.');
-        const prior = JSON.parse(r.result_json), originalX = prior.extracted || {};
+        const persistedOverride = (() => { try { return r.override_json ? JSON.parse(r.override_json) : null; } catch { return null; } })();
+        const persistedFinalStatus = effectiveStatus({ decision: r.decision, override: persistedOverride });
+        if (persistedFinalStatus !== 'needs_review') throw new Error('Only an invoice waiting for review can be rechecked.');
+        const approvedInChain = classifyChain(invoiceChain(store.context().history, r.vendor_id, r.invoice_number_norm), null, id).approved_version;
+        if (approvedInChain) throw new Error(`Already approved in case ${approvedInChain.run_id}; recheck cannot create a second payable version.`);
+        const prior = JSON.parse(r.result_json);
+        let originalX = prior.extracted || {};
+        const originalDecisionSnapshot = { status: prior.decision?.status || r.decision, headline: prior.decision?.headline || r.headline, reasons: prior.decision?.reasons || [] };
+        const readingFailure = (prior.checks || []).some((check) => check.id === 'extract' && /Automatic reading failed/i.test(check.detail || ''));
+        const sourceText = prior.source?.kind === 'text' ? (prior.source.text || '') : null;
+        if (readingFailure && sourceText) {
+          // Retry the stored text through the deterministic reader; keep the first failure in
+          // decision_history so the recheck never erases the original audit result.
+          originalX = require('./offline').extractText(sourceText);
+        }
         const originalPo = originalX.po_reference || null;
         let authorizedPo = r.authorized_po || null;
         const requestedPo = String(replacementPo || '').trim();
@@ -362,7 +423,6 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
           if (candidate.vendor_id !== r.vendor_id) throw new Error(`Replacement PO ${candidate.po} belongs to a different vendor.`);
           authorizedPo = candidate.po;
         }
-        const sourceText = prior.source?.kind === 'text' ? (prior.source.text || '') : null;
         const groundedOriginal = groundExtraction(originalX, sourceText, vendors);
         const x = authorizedPo ? { ...groundedOriginal, po_reference: authorizedPo } : groundedOriginal;
         const ctx = store.context(); ctx.history = ctx.history.filter((h) => h.run_id !== id);
@@ -370,9 +430,12 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
         const ready = ev.decision.status === 'approved';
         const decision = ready ? { ...ev.decision, status: 'needs_review', headline: 'Procurement recheck passed: ready for reviewer approval', actions: ['All current checks pass. A reviewer may approve this invoice.'] } : ev.decision;
         const at = new Date().toISOString();
-        db.prepare('UPDATE runs SET decision = ?, headline = ?, po = ?, result_json = ?, authorized_po = ?, recheck_ready = ?, procurement_required = 1 WHERE id = ?').run(
-          decision.status, decision.headline, ev.matched.po || null,
-          JSON.stringify({ ...prior, checks: ev.checks, decision, matched: ev.matched, procurement: { original_po_reference: originalPo, authorized_po: authorizedPo, recheck_ready: ready } }),
+        const decisionHistory = [...(Array.isArray(prior.decision_history) ? prior.decision_history : []), { event: 'before_recheck', at, reviewer, decision: originalDecisionSnapshot }];
+        db.prepare('UPDATE runs SET decision = ?, headline = ?, vendor_id = ?, vendor_name = ?, invoice_number = ?, invoice_number_norm = ?, invoice_date = ?, total = ?, currency = ?, po = ?, result_json = ?, authorized_po = ?, recheck_ready = ?, procurement_required = 1 WHERE id = ?').run(
+          decision.status, decision.headline, ev.matched.vendor_id || null, ev.matched.vendor_name || originalX.vendor_name || null,
+          originalX.invoice_number || null, originalX.invoice_number ? normInvoiceNo(originalX.invoice_number) : null,
+          originalX.invoice_date || null, originalX.total ?? null, originalX.currency || null, ev.matched.po || null,
+          JSON.stringify({ ...prior, extracted: originalX, checks: ev.checks, decision, matched: ev.matched, decision_history: decisionHistory, procurement: { original_po_reference: originalPo, authorized_po: authorizedPo, recheck_ready: ready } }),
           authorizedPo, ready ? 1 : 0, id);
         db.prepare('INSERT INTO procurement_rechecks (run_id, at, original_po_reference, authorized_replacement_po, note, reviewer, outcome, checks_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
           id, at, originalPo, authorizedPo && authorizedPo !== originalPo ? authorizedPo : null, String(note || '').slice(0, 500), String(reviewer || 'AP reviewer').slice(0, 60), ready ? 'ready' : decision.status, JSON.stringify(ev.checks));
@@ -380,10 +443,17 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
       });
     },
     stats() {
-      const by = Object.fromEntries(db.prepare('SELECT decision, COUNT(*) AS n, COALESCE(SUM(total), 0) AS value FROM runs GROUP BY decision').all().map((r) => [r.decision, { n: r.n, value: r.value }]));
-      const t = db.prepare('SELECT COUNT(*) AS n, AVG(duration_ms) AS avg_ms FROM runs').get();
-      const po = purchaseOrders.map((p) => ({ po: p.po, amount: p.amount, billed: store.context().consumed[p.po] || 0 }));
-      return { total_runs: t.n, avg_ms: Math.round(t.avg_ms || 0), by_decision: by, purchase_orders: po };
+      const by = {};
+      const rows = db.prepare('SELECT decision, total, duration_ms, override_json FROM runs').all();
+      for (const row of rows) {
+        let override = null; try { override = row.override_json ? JSON.parse(row.override_json) : null; } catch { /* use stored decision for malformed historical data */ }
+        const status = effectiveStatus({ decision: row.decision, override });
+        by[status] ||= { n: 0, value: 0 }; by[status].n += 1; by[status].value += Number(row.total || 0);
+      }
+      const consumed = store.context().consumed;
+      const po = purchaseOrders.map((p) => ({ po: p.po, amount: p.amount, currency: p.currency, status: p.status, billed: consumed[p.po] || 0, remaining: p.amount - (consumed[p.po] || 0) }));
+      const avg = rows.length ? rows.reduce((sum, row) => sum + Number(row.duration_ms || 0), 0) / rows.length : 0;
+      return { total_runs: rows.length, avg_ms: Math.round(avg), by_decision: by, purchase_orders: po };
     },
     reset() { db.prepare('DELETE FROM runs').run(); db.prepare('DELETE FROM run_files').run(); },
     close() { db.close(); },
@@ -435,10 +505,11 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
       const add = (o, cur, v) => { if (v) { const key = cur || 'Currency unconfirmed'; o[key] = Math.round(((o[key] || 0) + v) * 100) / 100; } };
       for (const r of rows) {
         const j = JSON.parse(r.result_json), st = j.decision.status, ov = r.override_json ? JSON.parse(r.override_json) : null;
-        if (st === 'approved') out.approved_auto++; else if (st === 'rejected') out.rejected_auto++; else out.escalated++;
+        const finalStatus = effectiveStatus({ decision: st, override: ov });
+        if (finalStatus === 'approved') out.approved_auto++; else if (finalStatus === 'rejected') out.rejected_auto++; else out.escalated++;
         if (ov) { out.settled_by_person++; out.settle_minutes.push((new Date(ov.at) - new Date(r.created_at)) / 60000); }
-        if (st === 'needs_review' || st === 'needs_info') add(out.held_value, r.currency, r.total);
-        if (st === 'rejected') add(out.rejected_value, r.currency, r.total);
+        if (finalStatus === 'needs_review' || finalStatus === 'needs_info') add(out.held_value, r.currency, r.total);
+        if (finalStatus === 'rejected') add(out.rejected_value, r.currency, r.total);
         for (const c of j.checks || []) if (c.id === 'amount' && c.outcome === 'review' && c.variance > 0) add(out.overbilling_flagged, r.currency, c.variance);
         out.compute_ms.push(JSON.parse(r.trace_json).reduce((t, e) => t + (typeof e.ms === 'number' ? e.ms : 0), 0));
       }
@@ -454,7 +525,7 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
       return db.prepare('SELECT id, created_at, source_name, vendor_name, invoice_number, invoice_date, currency, total, po, decision, headline, override_json, result_json FROM runs ORDER BY created_at DESC').all().map((r) => {
         const ov = r.override_json ? JSON.parse(r.override_json) : null;
         return { run_id: r.id, received: r.created_at, source: r.source_name, vendor: r.vendor_name, invoice_number: r.invoice_number, invoice_date: r.invoice_date, currency: r.currency, total: r.total, po: r.po,
-          engine_decision: JSON.parse(r.result_json).decision.status, final_decision: r.decision, settled_by: ov ? ov.reviewer : '', reviewer_note: ov ? ov.note : '', headline: r.headline };
+          engine_decision: JSON.parse(r.result_json).decision.status, final_decision: effectiveStatus({ decision: r.decision, override: ov }), settled_by: ov ? ov.reviewer : '', reviewer_note: ov ? ov.note : '', headline: r.headline };
       });
     },
     saveVendor(v) {
@@ -505,8 +576,14 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
       if (new Set(cleanP.map((p) => p.po)).size !== cleanP.length) throw bad('Purchase-order file contains duplicate PO numbers.');
       tx(() => {
         db.prepare('DELETE FROM purchase_orders').run(); db.prepare('DELETE FROM vendors').run();
-        for (const v of cleanV) db.prepare('INSERT INTO vendors (id, json) VALUES (?, ?)').run(v.id, JSON.stringify(v));
-        for (const p of cleanP) db.prepare('INSERT INTO purchase_orders (po, json) VALUES (?, ?)').run(p.po, JSON.stringify(p));
+        if (db.isTurso) db.batch([
+          ...cleanV.map((v) => ({ sql: 'INSERT INTO vendors (id, json) VALUES (?, ?)', args: [v.id, JSON.stringify(v)] })),
+          ...cleanP.map((p) => ({ sql: 'INSERT INTO purchase_orders (po, json) VALUES (?, ?)', args: [p.po, JSON.stringify(p)] })),
+        ]);
+        else {
+          for (const v of cleanV) db.prepare('INSERT INTO vendors (id, json) VALUES (?, ?)').run(v.id, JSON.stringify(v));
+          for (const p of cleanP) db.prepare('INSERT INTO purchase_orders (po, json) VALUES (?, ?)').run(p.po, JSON.stringify(p));
+        }
         metaSet('data_source', 'configured');
         log(`Configured master data replaced: ${cleanV.length} vendors and ${cleanP.length} purchase orders. Invoice history and recorded consumption were preserved.`);
       });
@@ -520,6 +597,11 @@ function openStore(file = process.env.DB_FILE || path.join(DATA, 'invoicedesk.db
     close() { db.close(); },
   };
   return store;
+  } catch (error) {
+    try { db.close(); } catch { /* retain the schema or permission error */ }
+    if (db.isTurso) throw describeTursoInitializationError(error);
+    throw error;
+  }
 }
 
-module.exports = { openStore, DB_DRIVER };
+module.exports = { openStore, DB_DRIVER, describeTursoInitializationError };

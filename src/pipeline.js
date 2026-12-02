@@ -54,7 +54,7 @@ const sanitizeCheckDetail = (cs) => (Array.isArray(cs) ? cs.map((c) => ({ stage:
 
 async function processInvoice({ file, store, model = null, revisionOf = null, onEvent = () => {}, config = {}, paceMs = Number(process.env.PACE_MS ?? 300), extractor = extractLib.smartExtract, explainer = extractLib.explain }) {
   const t0 = Date.now();
-  const run = { id: 'run_' + crypto.randomBytes(4).toString('hex'), created_at: new Date().toISOString(), source_name: file.name, trace: [] };
+  const run = { id: 'run_' + crypto.randomBytes(4).toString('hex'), created_at: new Date().toISOString(), source_name: file.name, source_sha256: crypto.createHash('sha256').update(Buffer.from(file.buffer || [])).digest('hex'), trace: [] };
   const emit = (e) => {
     const ev = { run_id: run.id, at: new Date().toISOString(), ...(e.stage && STAGE_LOGIC[e.stage] ? { logic: STAGE_LOGIC[e.stage] } : {}), ...e };
     if (e.status !== 'running') run.trace.push(ev);
@@ -109,10 +109,12 @@ async function processInvoice({ file, store, model = null, revisionOf = null, on
       let x = await extractor(model, source);
       if (typeof x.currency === 'string' && !x.currency.trim()) x.currency = null;
       x = groundExtraction(x, source.kind === 'text' ? source.text : null, store.vendors || []);
-      const submission = store.prepareSubmission ? store.prepareSubmission(x, revisionOf) : {};
+      const submission = store.prepareSubmission ? store.prepareSubmission(x, revisionOf, run.source_sha256) : {};
       if (submission.revision_of) x.revision_of = submission.revision_of;
       if (submission.duplicate_of) { x.duplicate_of = submission.duplicate_of; x.non_actionable_resend = true; }
       if (submission.revision_changes?.length) x.revision_changes = submission.revision_changes;
+      if (submission.revision_resolves_info) x.revision_resolves_info = true;
+      if (submission.revision_prior_reason) x.revision_prior_reason = submission.revision_prior_reason;
       if (submission.ambiguous) x._revision_match_ambiguous = submission.candidate_ids || true;
       if (revisionOf) x.revision_of = revisionOf;
       const hay = [source.kind === 'text' ? source.text : '', x.notes, x.description, ...(Array.isArray(x.line_items) ? x.line_items : []).map((l) => l.description)].join('\n');

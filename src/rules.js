@@ -13,6 +13,7 @@ const DEFAULT_CONFIG = {
   impliedPoMinText: 0.15,    // and the invoice wording must overlap the PO description (an amount alone is weak evidence)
 };
 const { supportFor } = require('./document-grounding');
+const { effectiveStatus, invoiceChain, classifyChain } = require('./resubmission-policy');
 
 const SEVERITY = { ok: 0, info: 0, info_needed: 2, review: 3, reject: 4 };            // how serious an outcome is
 const STATUS_OF = { 0: 'approved', 2: 'needs_info', 3: 'needs_review', 4: 'rejected' };
@@ -149,17 +150,20 @@ function evaluate(x, ctx, config = {}) {
   const normNo = normInvoiceNo(x.invoice_number);
   if (vendor && normNo) {
     const revisionOf = x.revision_of || null;
-    const chain = ctx.history.filter((h) => h.vendor_id === vendor.id && h.invoice_number_norm === normNo);
+    const chain = invoiceChain(ctx.history, vendor.id, normNo);
     const original = revisionOf && chain.find((h) => h.run_id === revisionOf);
     const exact = !revisionOf && !x.duplicate_of && !x._revision_match_ambiguous && chain.find((h) => h.actionable !== false && !h.superseded_by);
     const near = !exact && !revisionOf && !x.duplicate_of && !x._revision_match_ambiguous && x.total != null && ctx.history.find((h) => h.vendor_id === vendor.id && h.invoice_number_norm !== normNo && h.total != null && Math.abs(h.total - x.total) < 0.005 && h.invoice_date && x.invoice_date && daysBetween(h.invoice_date, x.invoice_date) <= cfg.nearDuplicateDays);
-    const alreadyApproved = chain.some((h) => h.decision === 'approved');
-    if (chain.some((h) => h.decision === 'approved')) add('duplicates', 'duplicate', 'Already processed', 'reject', `Invoice ${x.invoice_number} from ${vendor.name} has an approved version in this invoice's history. The normalized number can look different only because of formatting. No second approval or PO balance effect is allowed.`);
+    const classification = classifyChain(chain);
+    const approvedVersion = classification.approved_version;
+    const alreadyApproved = !!approvedVersion;
+    if (approvedVersion) add('duplicates', 'duplicate', 'Already processed', 'reject', `Already approved: an approved version of invoice ${x.invoice_number} from ${vendor.name} exists in case ${approvedVersion.run_id}. The normalized number can look different only because of formatting. No second approval or PO balance effect is allowed.`);
     else if (x._revision_match_ambiguous) add('duplicates', 'revision_selection', 'Earlier case selection required', 'review', `More than one case for ${vendor.name} invoice ${x.invoice_number} is waiting for information. Select the correct earlier case before resubmitting.`);
     else if (x.duplicate_of) {
       const earlier = chain.find((h) => h.run_id === x.duplicate_of);
-      const outcome = earlier?.decision === 'rejected' ? 'reject' : earlier?.decision === 'needs_review' ? 'review' : 'info';
-      add('duplicates', 'duplicate', 'Unchanged invoice resend', outcome, `This unchanged resend is a non-actionable copy of case ${x.duplicate_of} (${earlier?.decision || 'needs_info'}).${earlier?.reason ? ` Earlier case reason: ${earlier.reason}` : ' The existing case remains active.'}`);
+      const earlierStatus = earlier ? effectiveStatus(earlier) : null;
+      const outcome = earlierStatus === 'rejected' ? 'reject' : earlierStatus === 'needs_review' ? 'review' : earlierStatus === 'approved' ? 'reject' : 'info';
+      add('duplicates', 'duplicate', 'Unchanged invoice resend', outcome, `This unchanged resend is a non-actionable copy of case ${x.duplicate_of} (${earlierStatus || 'needs_info'}).${earlier?.reason ? ` Earlier case reason: ${earlier.reason}` : ' The existing case remains active.'}`);
     }
     else if (original) {
       const old = original.extracted || {};
@@ -172,8 +176,8 @@ function evaluate(x, ctx, config = {}) {
       changedField('line items', old.line_items, x.line_items, (v) => JSON.stringify(v));
       if (original.superseded_by) add('duplicates', 'duplicate', 'Revision eligibility', 'reject', `The referenced case ${revisionOf} is superseded. A resend of a superseded invoice is blocked.`);
       else if (changed.length) add('duplicates', 'revision', 'Corrected invoice revision', 'review', `This submission is linked to case ${revisionOf} (${original.decision}) and changed materially: ${[...new Set(changed)].join('; ')}. A person must compare the documents.${original.reason ? ` Earlier reason: ${original.reason}` : ''}`);
-      else if (original.decision !== 'needs_info') add('duplicates', 'duplicate', 'Revision eligibility', 'reject', `The referenced case ${revisionOf} is ${original.decision}, not waiting for information.${original.reason ? ` Earlier case reason: ${original.reason}` : ''}`);
-      else add('duplicates', 'revision', 'Corrected invoice revision', 'info', `This corrected submission is linked to the earlier needs-information case ${revisionOf}; both source documents and decisions remain on record.`);
+      else if (effectiveStatus(original) !== 'needs_info' && !(original.engine_decision === 'needs_info' && x.revision_resolves_info)) add('duplicates', 'duplicate', 'Revision eligibility', 'reject', `The referenced case ${revisionOf} is ${effectiveStatus(original)}, not waiting for information.${original.reason ? ` Earlier case reason: ${original.reason}` : ''}`);
+      else add('duplicates', 'revision', 'Corrected invoice revision', 'info', `This corrected submission is linked to the earlier ${effectiveStatus(original) === 'needs_info' ? 'needs-information' : `${effectiveStatus(original)} case with an original information request`} ${revisionOf}; the requested field was supplied and all checks were rerun. Both source documents and decisions remain on record.`);
     } else if (revisionOf) add('duplicates', 'duplicate', 'Revision eligibility', 'reject', `The referenced case ${revisionOf} is not in this vendor's matching invoice history. The correction link is invalid.`);
     if (alreadyApproved || x._revision_match_ambiguous || x.duplicate_of || original || revisionOf) { /* the chain outcome above is decisive */ }
     else if (exact) add('duplicates', 'duplicate', 'Not a duplicate', 'reject', `Invoice ${x.invoice_number} from ${vendor.name} was already received (run ${exact.run_id}, "${exact.invoice_number}", status ${exact.decision}).${exact.reason ? ` Earlier case reason: ${exact.reason}` : ''} The number looks different only because of formatting.`);
