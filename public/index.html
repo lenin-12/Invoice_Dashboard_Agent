@@ -890,6 +890,14 @@
     .bank-verification small { grid-column: 1 / -1; line-height: 1.4; }
     .settlement-audit { margin-top: 13px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: #FAF8F6; }
     .settlement-audit p { margin: 4px 0; }
+    .approval-findings, .review-evidence { margin-top: 12px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; background: #F6FAF8; }
+    .approval-findings ul { margin: 7px 0 0; padding-left: 20px; }
+    .approval-findings li { margin: 7px 0; }
+    .approval-findings small { display: block; margin-top: 3px; color: var(--mute); line-height: 1.4; }
+    .review-evidence { display: grid; grid-template-columns: 170px minmax(0,1fr); gap: 7px 10px; align-items: center; }
+    .review-evidence b { grid-column: 1 / -1; }
+    .review-evidence label { font-size: 13px; }
+    .review-evidence input, .review-evidence select { width: 100%; min-width: 0; margin: 0; }
     .reviewer-note { margin: 6px 0 8px !important; }
     .decision-actions .action-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
     .decision-actions .action-buttons .btn:disabled { opacity: .55; cursor: not-allowed; }
@@ -962,6 +970,7 @@
     .upload-toolbar, .run-details, .batch-summary { border-color: #DDE7E4; box-shadow: 0 2px 8px rgba(23, 42, 42, .04); }
     .next-action { background: #EDF7F4; }
     .bank-verification, .settlement-audit { background: #F6FAF8; }
+    .approval-findings, .review-evidence { background: #F6FAF8; border-color: #DDE7E4; }
     .decision-card h2 { color: #172A2A; }
     .decision-card.s-needs_info { border-top-color: #145E59; }
     .decision-card.s-needs_review { border-top-color: #9A6200; }
@@ -1025,6 +1034,8 @@
       .evidence-card .two { grid-template-columns: 1fr; }
       .decision-card h2 { font-size: clamp(28px, 8vw, 38px); overflow-wrap: anywhere; }
       .decision-actions .action-buttons .btn { flex: 1 1 100%; }
+      .review-evidence { grid-template-columns: 1fr; }
+      .review-evidence b { grid-column: 1; }
       .case-grid { grid-template-columns: 1fr; }
       .case-card { min-height: 0; }
     }
@@ -1744,15 +1755,17 @@
       const closedPoCheck = checks.find((c) => c.id === 'po' && /closed PO/i.test(c.detail || ''));
       const readerErrorCheck = checks.find((c) => c.id === 'extract' && /Automatic reading failed/i.test(c.detail || ''));
       const duplicateDecisionCheck = checks.find((c) => (c.id === 'duplicate' && (c.label === 'Unchanged invoice resend' || ['reject', 'review'].includes(c.outcome))) || (c.id === 'revision_selection' && c.outcome === 'review'));
-      const bankChangeHold = checks.some((c) => c.id === 'bank_notice' && c.outcome === 'review');
-      const bankOtherBlocker = bankChangeHold && checks.find((c) => !['bank', 'bank_notice'].includes(c.id) && ['review', 'reject', 'info_needed'].includes(c.outcome));
-      const billingEvidenceBlock = checks.find((c) => c.id === 'billing_evidence' && c.outcome !== 'ok');
-      const ownershipUnresolved = !m.vendor_id || !m.po || !m.po_vendor_id;
-      const ownershipMismatch = !!m.vendor_id && !!m.po_vendor_id && m.vendor_id !== m.po_vendor_id;
-      const ownershipBlocked = ownershipUnresolved || ownershipMismatch;
-      const ownershipBlockReason = 'Procurement must confirm a PO belonging to this vendor.';
-      const approvalBlocked = !!billingEvidenceBlock || !!closedPoCheck || ownershipBlocked || (!!r.procurement?.required && !r.procurement?.recheck_ready) || !!bankOtherBlocker;
-      const approvalBlockReason = billingEvidenceBlock?.detail || closedPoCheck?.detail || (ownershipBlocked ? ownershipBlockReason : '') || (bankOtherBlocker ? `${bankOtherBlocker.label}: ${bankOtherBlocker.detail}` : '') || d.reasons?.join(' ') || 'Recheck must pass all current invoice checks before approval.';
+      const bankChangeHold = checks.some((c) => ['bank_notice', 'bank'].includes(c.id) && c.outcome === 'review');
+      const approvalEligibility = r.approval_eligibility || { eligible: false, unresolved: [], blockers: [], required_evidence: [], requires_recheck: false };
+      const ownershipBlocked = (approvalEligibility.blockers || []).some((item) => item.id === 'po' && /different vendor|belongs to a different vendor/i.test(item.detail || ''));
+      const billingEvidenceBlock = (approvalEligibility.blockers || []).some((item) => item.id === 'billing_evidence');
+      const approvalBlocked = !approvalEligibility || approvalEligibility.blockers.length > 0 || billingEvidenceBlock;
+      const requiredEvidenceTypes = (approvalEligibility.required_evidence || []).map((item) => item.evidence_type);
+      const hasEvidenceGate = requiredEvidenceTypes.length > 0;
+      const approvalBlockReason = [ownershipBlocked ? 'Procurement must confirm a PO belonging to this vendor.' : '', ...(approvalEligibility.unresolved || []).filter((item) => !(ownershipBlocked && item.id === 'po')).map((item) => `${item.label}: ${item.resolution}`)].filter(Boolean).join(' ') || 'Approval requires every current invoice check to pass or be resolved with its required evidence.';
+      const needsDuplicateReview = requiredEvidenceTypes.includes('duplicate_review');
+      const needsDocumentComparison = requiredEvidenceTypes.includes('document_comparison');
+      const needsRecheck = !!(r.procurement?.required || approvalEligibility.requires_recheck || readerErrorCheck);
       const poMatch = closedPoCheck && /closed PO (PO-[A-Z0-9_-]+(?:\.[A-Z0-9_-]+)*)/i.exec(closedPoCheck.detail);
       const tourCase = r.tour_case || null;
       const tourVendor = x.vendor_name || m.vendor_name || 'Vendor not available';
@@ -1784,6 +1797,7 @@
             ${r.superseded_by ? `<p class="mute">Superseded by <b>${esc(r.superseded_by)}</b>. This version cannot be settled separately.</p>` : ''}
             ${r.duplicate_of ? `<p class="mute">Non-actionable resend of <b>${esc(r.duplicate_of)}</b>; the existing hold remains active.</p>` : ''}
             ${r.procurement?.recheck_ready ? `<p class="chip s-needs_info">Procurement recheck passed · ready for reviewer approval${r.procurement.authorized_po ? ` against ${esc(r.procurement.authorized_po)}` : ''}</p>` : ''}
+            ${approvalEligibility.unresolved?.length && !r.override ? `<div class="approval-findings"><b>Unresolved approval checks</b><ul>${approvalEligibility.unresolved.map((item) => `<li><b>${esc(item.label)}:</b> ${esc(item.detail || 'Current policy requires this check.') }<small>${item.category === 'reviewer_evidence' ? 'Required evidence: ' : 'To resolve: '}${esc(item.resolution)}</small></li>`).join('')}</ul></div>` : ''}
             ${canSettle ? `<div class="decision-actions"><b>Your decision</b>${bankChangeHold ? `
               <div class="bank-verification" data-bank-verification>
                 <label for="verify-outcome-${r.id}">Bank-change verification outcome</label>
@@ -1795,10 +1809,10 @@
                 <label for="verify-note-${r.id}">Short note or reference</label>
                 <input id="verify-note-${r.id}" data-verification="note" maxlength="240" type="text" placeholder="What was confirmed? Do not enter phone or bank details">
                 <small class="mute">Reviewer-reported evidence only. Matching last four digits alone cannot confirm a bank change. Do not enter phone numbers or full bank details.</small>
-              </div>` : ''}<input class="reviewer-note" type="text" id="note-${r.id}" placeholder="Reviewer note (optional)"><div class="action-buttons"><button class="btn" data-ov="approved" ${approvalBlocked ? `disabled data-permanently-blocked aria-describedby="approval-block-${r.id}"` : (bankChangeHold ? `disabled aria-describedby="approval-block-${r.id}"` : '')}>Approve invoice</button><button class="btn ghost reject-btn" data-ov="rejected">Reject invoice</button>${approvalBlocked || bankChangeHold ? `<small class="approve-block-reason" id="approval-block-${r.id}" role="status">${approvalBlocked ? `Approve unavailable: ${esc(approvalBlockReason)}` : 'Approval requires confirmed verification from a trusted source, a method, and a short note.'}</small>` : ''}</div>${teachHTML(r)}<div class="teachmsg" id="tm-${r.id}"></div></div>` : ''}
+              </div>` : ''}${needsDuplicateReview ? `<div class="review-evidence"><b>Possible duplicate review</b><label for="duplicate-outcome-${r.id}">Reviewer finding</label><select id="duplicate-outcome-${r.id}" data-review-evidence="duplicate_review.outcome"><option value="">Choose a finding</option><option value="distinct_invoice">Confirmed as a different payable</option></select><label for="duplicate-reference-${r.id}">Comparison evidence</label><input id="duplicate-reference-${r.id}" data-review-evidence="duplicate_review.reference" maxlength="240" placeholder="What differs: period, goods, or service?" type="text"></div>` : ''}${needsDocumentComparison ? `<div class="review-evidence"><b>Revision document comparison</b><label for="comparison-outcome-${r.id}">Comparison outcome</label><select id="comparison-outcome-${r.id}" data-review-evidence="document_comparison.outcome"><option value="">Choose an outcome</option><option value="compared">Documents compared against invoice evidence</option></select><label for="comparison-reference-${r.id}">Fields checked and evidence</label><input id="comparison-reference-${r.id}" data-review-evidence="document_comparison.reference" maxlength="240" placeholder="List verified fields and their source" type="text"></div>` : ''}<input class="reviewer-note" type="text" id="note-${r.id}" placeholder="Reviewer note (optional)"><div class="action-buttons"><button class="btn" data-ov="approved" ${approvalBlocked ? `disabled data-permanently-blocked aria-describedby="approval-block-${r.id}"` : (hasEvidenceGate ? `disabled data-evidence-gated data-required-evidence="${esc(requiredEvidenceTypes.join(' '))}" aria-describedby="approval-block-${r.id}"` : '')}>Approve invoice</button><button class="btn ghost reject-btn" data-ov="rejected">Reject invoice</button>${approvalBlocked || hasEvidenceGate ? `<small class="approve-block-reason" id="approval-block-${r.id}" role="status">${approvalBlocked ? `Approve unavailable: ${esc(approvalBlockReason)}` : 'Approval requires specific evidence for every unresolved warning; a generic note is not enough.'}</small>` : ''}</div>${teachHTML(r)}<div class="teachmsg" id="tm-${r.id}"></div></div>` : ''}
             ${r.procurement?.history?.length ? `<details class="po-audit"><summary>Procurement audit</summary><div class="mute">Invoice reference ${esc(r.procurement.original_po_reference || 'not recorded')}${r.procurement.authorized_po ? ` · authorized ${esc(r.procurement.authorized_po)}` : ''}${r.procurement.history.map((e) => `<div>${esc(e.at)} · ${esc(e.reviewer || 'AP reviewer')} · ${esc(e.outcome)}${e.note ? ` · ${esc(e.note)}` : ''}${e.authorized_replacement_po ? ` · replacement ${esc(e.authorized_replacement_po)}` : ''}</div>`).join('')}</div></details>` : ''}
             ${r.settlement_audit?.length ? `<details class="po-audit"><summary>Settlement audit (${r.settlement_audit.length})</summary><div class="mute">${r.settlement_audit.map((e) => `<div>${esc(e.at)} · ${esc(e.actor_id || 'No authenticated actor ID')} (${esc(e.actor_type)}) · ${esc(e.action)} ${esc(e.outcome)} · invoice ${esc(e.invoice_number || 'unknown')} · PO ${esc(e.po || 'unresolved')} · ${esc(e.reason)}</div>`).join('')}</div></details>` : ''}
-            ${(r.procurement?.required || readerErrorCheck) && ['needs_review', 'needs_info'].includes(status) && canEdit() && !window._sb && !r._sandbox && !r.superseded_by && r.actionable !== false && !r.override ? `
+            ${needsRecheck && status === 'needs_review' && canEdit() && !window._sb && !r._sandbox && !r.superseded_by && r.actionable !== false && !r.override ? `
               <div class="actions procurement-recheck">
                 <b>${readerErrorCheck ? 'Retry document reading' : 'Procurement recheck'}</b>
                 <p class="mute">${readerErrorCheck ? 'Retries the stored text document with the deterministic reader. The original read failure remains in the audit history; the result is checked against current vendor data, PO status, currency, and remaining balance.' : 'Rechecks this stored invoice against current vendor data, PO status, currency, and remaining balance. The printed PO reference stays on the invoice.'}</p>
@@ -1944,19 +1958,30 @@
       bindEvidence(run, root);
 
       const verificationControls = [...root.querySelectorAll('[data-verification]')];
-      if (verificationControls.length) {
-        const approve = root.querySelector('[data-ov="approved"]');
-        const refreshApprovalAvailability = () => {
-          const values = Object.fromEntries(verificationControls.map((el) => [el.dataset.verification, el.value.trim()]));
-          const genericNote = /^(approved?|confirmed?|verified?|done|ok|yes|called|checked|complete)$/i.test(values.note);
-          const ready = values.outcome === 'confirmed' && !!values.contact_source && !!values.method && values.note.length >= 3 && !genericNote;
-          if (approve && !approve.hasAttribute('data-permanently-blocked')) approve.disabled = !ready;
-          const message = root.querySelector('.approve-block-reason');
-          if (message && !root.querySelector('[data-permanently-blocked]')) message.textContent = ready ? 'Confirmed verification recorded for reviewer submission.' : 'Approval requires confirmed verification from a trusted source, a method, and a short note.';
-        };
-        verificationControls.forEach((el) => el.addEventListener('input', refreshApprovalAvailability));
-        verificationControls.forEach((el) => el.addEventListener('change', refreshApprovalAvailability));
-      }
+      const reviewEvidenceControls = [...root.querySelectorAll('[data-review-evidence]')];
+      const approveButton = root.querySelector('[data-ov="approved"]');
+      const refreshApprovalAvailability = () => {
+        if (!approveButton || approveButton.hasAttribute('data-permanently-blocked') || !approveButton.hasAttribute('data-evidence-gated')) return;
+        const verification = Object.fromEntries(verificationControls.map((el) => [el.dataset.verification, el.value.trim()]));
+        const safeNote = !/(?:\bIBAN\b|\b(?:account|routing)\s*(?:number|no\.?|#)\b)/i.test(verification.note) && !/\d(?:[\s().-]*\d){7,}/.test(verification.note);
+        const specificNote = verification.note.length >= 3 && !/^(approved?|confirmed?|verified?|done|ok|yes|called|checked|complete|reviewed)$/i.test(verification.note);
+        const bankReady = verification.outcome === 'confirmed' && !!verification.contact_source && !!verification.method && safeNote && specificNote;
+        const values = Object.fromEntries(reviewEvidenceControls.map((el) => [el.dataset.reviewEvidence, el.value.trim()]));
+        const evidenceReady = (approveButton.dataset.requiredEvidence || '').split(/\s+/).filter(Boolean).every((type) => {
+          if (type === 'bank_verification') return bankReady;
+          if (type === 'duplicate_review') return values['duplicate_review.outcome'] === 'distinct_invoice' && values['duplicate_review.reference'].length >= 8 && !/^(different|reviewed|confirmed|checked|ok)$/i.test(values['duplicate_review.reference']);
+          if (type === 'document_comparison') return values['document_comparison.outcome'] === 'compared' && values['document_comparison.reference'].length >= 8 && !/^(reviewed|confirmed|checked|ok)$/i.test(values['document_comparison.reference']);
+          return false;
+        });
+        approveButton.disabled = !evidenceReady;
+        const message = root.querySelector('.approve-block-reason');
+        if (message) message.textContent = evidenceReady ? 'Required reviewer evidence is complete. The backend will recheck every current rule before settlement.' : 'Approval requires specific evidence for every unresolved warning; a generic note is not enough.';
+      };
+      [...verificationControls, ...reviewEvidenceControls].forEach((el) => {
+        el.addEventListener('input', refreshApprovalAvailability);
+        el.addEventListener('change', refreshApprovalAvailability);
+      });
+      refreshApprovalAvailability();
 
       // "Teach the agent": save a rule, then replay all past invoices with it
       root.querySelectorAll('[data-teach]').forEach((button) => {
@@ -2024,10 +2049,16 @@
           try {
             const note = $('#note-' + run.id).value;
             const verification = Object.fromEntries([...root.querySelectorAll('[data-verification]')].map((el) => [el.dataset.verification, el.value.trim()]));
+            const reviewEvidence = {};
+            for (const type of ['duplicate_review', 'document_comparison']) {
+              const values = Object.fromEntries([...root.querySelectorAll(`[data-review-evidence^="${type}."]`)].map((el) => [el.dataset.reviewEvidence.split('.')[1], el.value.trim()]));
+              if (Object.keys(values).length) reviewEvidence[type] = values;
+            }
             const updated = await api('/api/runs/' + run.id + '/override', post({
               status: button.dataset.ov,
               note,
-              ...(Object.keys(verification).length ? { verification } : {})
+              ...(Object.keys(verification).length ? { verification } : {}),
+              review_evidence: reviewEvidence,
             }));
 
             // Redraw the card with the person's decision

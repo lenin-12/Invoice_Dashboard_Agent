@@ -232,7 +232,7 @@ async function handle(req, res) {
       const b = parseJson(await readBody(req, 16 * 1024));
       try {
         const actor = ADMIN_KEY ? { actor_id: 'shared-admin-key', actor_type: 'shared_credential' } : { actor_id: null, actor_type: 'unattributed' };
-        const r = store.override(g[1], b.status, String(b.note || '').slice(0, 500), String(b.reviewer || 'AP reviewer').slice(0, 60), b.verification || null, actor);
+        const r = store.override(g[1], b.status, String(b.note || '').slice(0, 500), String(b.reviewer || 'AP reviewer').slice(0, 60), b.verification || null, actor, b.review_evidence || {});
         return r ? json(res, 200, r) : json(res, 404, { error: 'Run not found.' });
       }
       catch (e) { return json(res, 400, { error: sanitizeUserError(e) }); }

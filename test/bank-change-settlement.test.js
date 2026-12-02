@@ -21,7 +21,7 @@ const dbPath = path.join(temp, 'isolated.sqlite');
   assert.strictEqual(store.get(held.id).matched.vendor_bank_last4, '4821');
   assert.strictEqual(store.context().consumed['PO-4501'] || 0, 0);
 
-  assert.throws(() => store.override(held.id, 'approved', 'approved', 'AP Reviewer'), /requires reviewer-reported verification/);
+  assert.throws(() => store.override(held.id, 'approved', 'approved', 'AP Reviewer'), /Approval is blocked by unresolved invoice checks.*Bank change notice/);
   assert.strictEqual(store.get(held.id).decision_status, 'needs_review');
   assert.strictEqual(store.context().consumed['PO-4501'] || 0, 0, 'missing verification cannot consume PO balance');
   assert.throws(() => store.override(held.id, 'approved', '', 'AP Reviewer', { outcome: 'confirmed', contact_source: 'vendor_master', method: 'phone_call_to_verified_number_on_file', note: 'approved' }), /short note or reference/);
@@ -49,8 +49,14 @@ const dbPath = path.join(temp, 'isolated.sqlite');
   const blocked = await processInvoice({ file, store: blockedStore, paceMs: 0, extractor: async () => ({ ...invoice }) });
   assert.strictEqual(blocked.decision.status, 'needs_review');
   assert.ok(blocked.checks.some((c) => c.id === 'amount' && c.outcome === 'review'));
-  assert.throws(() => blockedStore.override(blocked.id, 'approved', '', 'AP Reviewer', confirmed), /Other invoice checks remain unresolved: Amount fits the PO/);
+  assert.throws(() => blockedStore.override(blocked.id, 'approved', '', 'AP Reviewer', confirmed), /Approval is blocked by unresolved invoice checks.*Amount fits the PO/);
   assert.strictEqual(blockedStore.context().consumed['PO-4501'] || 0, 0);
+  blockedStore.savePO({ po: 'PO-4501', vendor_id: 'V001', amount: 12420, currency: 'USD', status: 'open', description: 'Industrial fasteners, torque wrench set and safety gloves' });
+  const bankRecheck = blockedStore.recheck(blocked.id, { note: 'Procurement confirmed the corrected PO amount', reviewer: 'Procurement' });
+  assert.strictEqual(bankRecheck.procurement.recheck_ready, true, 'recheck can pass the corrected PO while leaving bank verification for the reviewer');
+  const bankSettled = blockedStore.override(blocked.id, 'approved', '', 'AP Reviewer', confirmed);
+  assert.strictEqual(bankSettled.decision_status, 'approved');
+  assert.strictEqual(blockedStore.context().consumed['PO-4501'], 12420);
   blockedStore.close();
 
   // A second isolated legacy record models pre-feature audit data with no verification object.

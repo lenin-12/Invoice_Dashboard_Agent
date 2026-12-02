@@ -11,6 +11,7 @@ const path = require('path');
 const { normInvoiceNo, DEFAULT_CONFIG, evaluate, matchVendor, normPo } = require('./rules');
 const { effectiveStatus, canRevise, invoiceChain, classifyChain } = require('./resubmission-policy');
 const { groundExtraction } = require('./document-grounding');
+const { manualApprovalEligibility, usefulEvidence } = require('./approval-eligibility');
 const SEED_VERSION = 2;
 
 const DATA = path.join(__dirname, '..', 'data');
@@ -271,14 +272,15 @@ function openStore(file) {
       matched.vendor_bank_last4 = vendors.find((v) => v.id === matched.vendor_id)?.bank_last4 || null;
       matched.po_vendor_id = purchaseOrders.find((po) => po.po === matched.po)?.vendor_id || null;
       if (!matched.po_status && matched.po) matched.po_status = purchaseOrders.find((po) => po.po === matched.po)?.status || null;
+      const approvalEligibility = manualApprovalEligibility(result.checks, { verification: override?.verification, ...(override?.review_evidence || {}) }, { requiresRecheck: !!r.procurement_required, recheckReady: !!r.recheck_ready });
       return { id: r.id, created_at: r.created_at, source_name: r.source_name, duration_ms: r.duration_ms, decision_status: override?.to || r.decision, revision_of: r.revision_of || null, superseded_by: r.superseded_by || null, duplicate_of: r.duplicate_of || null, actionable: !!r.actionable,
         ...result, matched, procurement: { ...result.procurement, original_po_reference: result.extracted?.po_reference || null, authorized_po: r.authorized_po || null, required: !!r.procurement_required, recheck_ready: !!r.recheck_ready, history: procurementHistory },
-        trace: JSON.parse(r.trace_json), override,
+        trace: JSON.parse(r.trace_json), override, approval_eligibility: approvalEligibility,
         settlement_audit: db.prepare('SELECT at, actor_id, actor_type, reviewer_label, action, outcome, invoice_number, vendor_id, po, reason FROM settlement_audit WHERE run_id = ? ORDER BY id').all(r.id) };
     },
     // A human reviewer settles a waiting invoice. Every settlement attempt is retained separately;
     // a blocked attempt is committed to the audit table without changing the invoice or PO effect.
-    override(id, status, note, reviewer = 'AP reviewer', verification = null, actor = {}) {
+    override(id, status, note, reviewer = 'AP reviewer', verification = null, actor = {}, reviewEvidence = {}) {
       const actorId = actor.actor_id ? String(actor.actor_id).slice(0, 120) : null;
       const actorType = String(actor.actor_type || (actorId ? 'authenticated_actor' : 'unattributed')).slice(0, 40);
       const reviewerLabel = String(reviewer || 'AP reviewer').slice(0, 60);
@@ -313,7 +315,6 @@ function openStore(file) {
         if (!r.actionable) return block('This resend is non-actionable and cannot be settled.');
         if (!['needs_review', 'needs_info'].includes(persistedFinalStatus)) return block(`Only runs waiting for a person can be settled (this one is ${persistedFinalStatus}).`);
 
-        const bankChangeHold = (persisted.checks || []).some((c) => c.id === 'bank_notice' && c.outcome === 'review');
         let recordedVerification = null;
         if (verification != null) {
           const allowedOutcomes = ['confirmed', 'unable_to_verify', 'disputed'];
@@ -324,8 +325,7 @@ function openStore(file) {
           const method = String(verification.method || '');
           const verificationNote = String(verification.note || '').trim().slice(0, 240);
           if (!allowedOutcomes.includes(outcome)) return block('Choose a verification outcome: confirmed, unable to verify, or disputed.');
-          const genericVerificationNote = /^(?:approved?|confirmed?|verified?|done|ok|yes|called|checked|complete)$/i.test(verificationNote);
-          if (outcome === 'confirmed' && (!allowedSources.includes(contactSource) || !allowedMethods.includes(method) || verificationNote.length < 3 || genericVerificationNote)) {
+          if (outcome === 'confirmed' && (!allowedSources.includes(contactSource) || !allowedMethods.includes(method) || !usefulEvidence(verificationNote, 3))) {
             return block('Confirmed verification requires a trusted contact source, method, and short note or reference.');
           }
           if (verificationNote && (/(?:\bIBAN\b|\b(?:account|routing)\s*(?:number|no\.?|#)\b)/i.test(verificationNote) || /\d(?:[\s().-]*\d){7,}/.test(verificationNote))) {
@@ -333,11 +333,9 @@ function openStore(file) {
           }
           recordedVerification = { outcome, contact_source: allowedSources.includes(contactSource) ? contactSource : null, method: allowedMethods.includes(method) ? method : null, note: verificationNote };
         }
-        if (status === 'approved' && bankChangeHold && recordedVerification?.outcome !== 'confirmed') {
-          return block('Bank-change approval requires reviewer-reported verification with outcome confirmed.');
-        }
 
         let poBalanceEffect = null, approvalReason = 'All current checks passed, including vendor and PO ownership.';
+        let recordedReviewEvidence = {};
         if (status === 'approved') {
           reload();
           const current = store.get(id), originalX = current.extracted || {};
@@ -369,22 +367,34 @@ function openStore(file) {
           if (!/^[A-Z]{3}$/.test(String(x.currency || ''))) return block('Confirm a valid invoice currency before approving this run.', po.po, vendorId);
           if (po.status === 'closed') return block(`Closed PO ${po.po} cannot be settled as approved. Procurement must authorize a replacement PO first.`, po.po, vendorId);
           if (po.currency && po.currency !== x.currency) return block(`Invoice currency ${x.currency} does not match PO currency ${po.currency}.`, po.po, vendorId);
-          const hasClosedPoHold = (persisted.checks || []).some((c) => c.id === 'po' && /closed PO/i.test(c.detail || ''));
-          if (bankChangeHold) {
-            const remainingBlockers = currentEval.checks.filter((c) => !['bank', 'bank_notice'].includes(c.id) && ['review', 'reject', 'info_needed'].includes(c.outcome));
-            if (remainingBlockers.length) return block(`Other invoice checks remain unresolved: ${remainingBlockers.map((c) => c.label).join(', ')}.`, po.po, vendorId);
-          }
-          if ((r.procurement_required || hasClosedPoHold || r.authorized_po) && (!r.recheck_ready || currentEval.decision.status !== 'approved')) {
-            return block('Procurement recheck is required, and every current invoice check must pass before approval. Recheck this invoice after updating the PO.', po.po, vendorId);
+          const currentEvidence = { verification: recordedVerification };
+          const safeReviewEvidence = {
+            duplicate_review: reviewEvidence?.duplicate_review && {
+              outcome: String(reviewEvidence.duplicate_review.outcome || ''),
+              reference: String(reviewEvidence.duplicate_review.reference || '').trim().slice(0, 240),
+            },
+            document_comparison: reviewEvidence?.document_comparison && {
+              outcome: String(reviewEvidence.document_comparison.outcome || ''),
+              reference: String(reviewEvidence.document_comparison.reference || '').trim().slice(0, 240),
+            },
+          };
+          recordedReviewEvidence = safeReviewEvidence;
+          Object.assign(currentEvidence, safeReviewEvidence);
+          const persistedNeedsRecheck = manualApprovalEligibility(persisted.checks, {}).requires_recheck || !!r.procurement_required || !!r.authorized_po;
+          const eligibility = manualApprovalEligibility(currentEval.checks, currentEvidence, { requiresRecheck: persistedNeedsRecheck, recheckReady: !!r.recheck_ready });
+          if (!eligibility.eligible) {
+            const details = eligibility.unresolved.map((item) => `${item.label}: ${item.resolution}`).join(' ');
+            return block(`Approval is blocked by unresolved invoice checks. ${details}`, po.po, vendorId);
           }
           const effectiveChain = invoiceChain(store.context().history, vendorId, r.invoice_number_norm);
           const duplicate = classifyChain(effectiveChain, null, id).approved_version;
           if (duplicate) return block(`Already approved in case ${duplicate.run_id}; this copy cannot consume the PO balance again.`, po.po, vendorId);
           const before = Number(currentEval.matched?.po_remaining_before);
           if (Number.isFinite(before)) poBalanceEffect = { po: po.po, currency: po.currency, invoice_amount: Number(x.total), remaining_before: before, remaining_after: Math.round((before - Number(x.total)) * 100) / 100 };
+          approvalReason = 'Current invoice checks passed or were resolved with specific reviewer-reported evidence.';
         } else approvalReason = String(note || 'Reviewer rejected the invoice.').trim().slice(0, 1000);
 
-        db.prepare('UPDATE runs SET decision = ?, override_json = ? WHERE id = ?').run(status, JSON.stringify({ from: r.decision, to: status, note: note || '', reviewer: reviewerLabel, at, actor_id: actorId, actor_type: actorType, verification: recordedVerification, po_balance_effect: poBalanceEffect }), id);
+        db.prepare('UPDATE runs SET decision = ?, override_json = ? WHERE id = ?').run(status, JSON.stringify({ from: r.decision, to: status, note: note || '', reviewer: reviewerLabel, at, actor_id: actorId, actor_type: actorType, verification: recordedVerification, review_evidence: recordedReviewEvidence, po_balance_effect: poBalanceEffect }), id);
         audit('settled', approvalReason, poBalanceEffect?.po || originalPo, r.vendor_id);
         return store.get(id);
       });
@@ -427,7 +437,7 @@ function openStore(file) {
         const x = authorizedPo ? { ...groundedOriginal, po_reference: authorizedPo } : groundedOriginal;
         const ctx = store.context(); ctx.history = ctx.history.filter((h) => h.run_id !== id);
         const ev = evaluate(x, ctx, { ...store.settings(), documentText: sourceText, fallbackReader: !!x._fallback });
-        const ready = ev.decision.status === 'approved';
+        const ready = manualApprovalEligibility(ev.checks).ready_for_review;
         const decision = ready ? { ...ev.decision, status: 'needs_review', headline: 'Procurement recheck passed: ready for reviewer approval', actions: ['All current checks pass. A reviewer may approve this invoice.'] } : ev.decision;
         const at = new Date().toISOString();
         const decisionHistory = [...(Array.isArray(prior.decision_history) ? prior.decision_history : []), { event: 'before_recheck', at, reviewer, decision: originalDecisionSnapshot }];

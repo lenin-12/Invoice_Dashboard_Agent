@@ -3,7 +3,7 @@ const { spawnSync } = require('node:child_process');
 const tests = [
   'rules', 'features', 'pipeline', 'net', 'import', 'currency-regression',
   'correction-sequence', 'meridian-currency-history', 'closed-po-review', 'bank-change-settlement',
-  'resubmission-policy',
+  'resubmission-policy', 'manual-approval-eligibility',
   'configured-reference-upload', 'settlement-po-ownership-api', 'document-grounding',
   'reference-view', 'configured-vendors', 'turso-storage', 'demo-isolation',
 ];

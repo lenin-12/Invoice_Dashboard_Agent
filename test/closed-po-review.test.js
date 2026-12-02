@@ -68,12 +68,13 @@ function seedPO(store, status, po = 'PO-4501', amount = 12420) {
 
   // Even after reopening, a separate unresolved bank check means the recheck is not approval-eligible.
   const otherHold = openStore(':memory:'); seedPO(otherHold, 'closed');
-  const bankRun = await submit(otherHold, { ...invoice, invoice_number: 'INV-CLOSED-BANK', bank_account_last4: '9999' });
+  // Keep the source-supported invoice number; only change the bank finding under test.
+  const bankRun = await submit(otherHold, { ...invoice, bank_account_last4: '9999' });
   seedPO(otherHold, 'open');
   const bankRecheck = otherHold.recheck(bankRun.id);
-  assert.strictEqual(bankRecheck.procurement.recheck_ready, false);
+  assert.strictEqual(bankRecheck.procurement.recheck_ready, true, 'current procurement checks pass while the remaining bank finding requires separate reviewer evidence');
   assert.ok(bankRecheck.checks.some((c) => c.id === 'bank' && c.outcome === 'review'));
-  assert.throws(() => otherHold.override(bankRun.id, 'approved', 'Should not bypass other unresolved check'), /every current invoice check must pass/);
+  assert.throws(() => otherHold.override(bankRun.id, 'approved', 'Should not bypass other unresolved check'), /trusted vendor contact|confirmed/i);
   assert.strictEqual(otherHold.context().consumed['PO-4501'] || 0, 0);
 
   for (const db of [closed, stale, reopened, replacement, otherHold]) db.close();
