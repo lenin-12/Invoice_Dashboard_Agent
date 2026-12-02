@@ -1069,6 +1069,7 @@
           <button class="btn choose-file" id="choose-file" type="button">Choose invoice</button>
           <span class="filename" id="filename">No invoice selected</span>
           <span class="spacer"></span>
+          <button class="btn ghost" id="clear-view" type="button" aria-label="Clear current view" title="Clear current view">Clear ×</button>
           <button class="btn ghost" id="demos" type="button">Demo invoices</button>
           <button class="btn ghost" id="tour" type="button">Case tour</button>
           <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*" hidden>
@@ -1624,6 +1625,34 @@
       $('#run-details-summary').textContent = 'Run details · starting upload';
       setBusy(false);
     }
+
+    // Clear only the Process view. Runs and PO balances remain in storage and History.
+    function clearCurrentView() {
+      processEpoch += 1;
+      if (cancelActiveStream) cancelActiveStream();
+      cancelActiveStream = null;
+      busy = false;
+      batchBusy = false;
+      window._sb = null;
+      completedTourRuns = [];
+      selectedTourCase = -1;
+
+      $('#file').value = '';
+      $('#filename').textContent = 'No invoice selected';
+      $('#revision-of').value = '';
+      $('#tourcap').innerHTML = '';
+      $('#result').innerHTML = '';
+      $('#uerr').innerHTML = '';
+      $('#run-checks').hidden = true;
+      $('#run-checks-body').innerHTML = '';
+      $('#runname').textContent = '';
+      drawSteps();
+      $('#run-details').open = false;
+      $('#run-details-summary').textContent = 'Run details · live progress appears here';
+      setBusy(false);
+    }
+
+    $('#clear-view').onclick = clearCurrentView;
 
     // Uploading a real file
     function upload(file) {
